@@ -170,13 +170,21 @@ func (s *stepFinalizeConfig) Run(ctx context.Context, state multistep.StateBag) 
 		// Adding a Cloud-Init drive or removing CD-ROM devices won't take effect without a power off and on of the QEMU VM
 		if c.SkipConvertToTemplate {
 			ui.Say("Hardware changes pending for VM, stopping VM")
-			_, err := client.ShutdownVm(vmRef)
+			if err := ctx.Err(); err != nil {
+				state.Put("error", err)
+				return multistep.ActionHalt
+			}
+			_, err := powerAction(state, vmRef, "shutdown", client.ShutdownVm)
 			if err != nil {
 				err := fmt.Errorf("Error stopping VM: %s", err)
 				state.Put("error", err)
 				ui.Error(err.Error())
 				return multistep.ActionHalt
 			}
+		}
+		if err := ctx.Err(); err != nil {
+			state.Put("error", err)
+			return multistep.ActionHalt
 		}
 		_, err := client.SetVmConfig(vmRef, changes)
 		if err != nil {
@@ -187,10 +195,14 @@ func (s *stepFinalizeConfig) Run(ctx context.Context, state multistep.StateBag) 
 		}
 	}
 
-	// When build artifact is to be a VM, return a running VM
-	if c.SkipConvertToTemplate {
+	// Preserve the default of returning a running VM unless a stopped VM was requested.
+	if c.SkipConvertToTemplate && !c.StopAfterBuild {
 		ui.Say("Resuming VM")
-		_, err := client.StartVm(vmRef)
+		if err := ctx.Err(); err != nil {
+			state.Put("error", err)
+			return multistep.ActionHalt
+		}
+		_, err := powerAction(state, vmRef, "start", client.StartVm)
 		if err != nil {
 			err := fmt.Errorf("Error starting VM: %s", err)
 			state.Put("error", err)

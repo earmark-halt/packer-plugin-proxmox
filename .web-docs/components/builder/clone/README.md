@@ -14,6 +14,19 @@ and does not change the serial number of an inherited disk.
 The builder does _not_ manage templates. Once it creates a template, it is up
 to you to use it or delete it.
 
+## Inspecting the VM before it starts
+
+Run `packer build -debug` interactively. At the pause after `stepCreateVM`,
+use the reported VM ID to inspect the stopped VM in Proxmox. Press Enter
+to continue to `stepStartVM`. To keep the VM for inspection if you cancel,
+also pass `-on-error=abort` and clean up the VM manually.
+
+The debug pause does not lock the VM configuration or enforce approval.
+Use an interactive terminal. If a debug prompt returns an input error,
+the builder cancels the run. Check the actual VM and task state after
+any interruption. An already accepted power request cannot be withdrawn.
+Keep debug logs private as they can include authentication headers.
+
 ## Configuration Reference
 
 <!-- Code generated from the comments of the Config struct in builder/proxmox/common/config.go; DO NOT EDIT MANUALLY -->
@@ -173,8 +186,14 @@ boot time.
 
 - `pool` (string) - Name of resource pool to create virtual machine in.
 
-- `task_timeout` (duration string | ex: "1h5m2s") - `task_timeout` (duration string | ex: "10m") - The timeout for
-   Promox API operations, e.g. clones. Defaults to 1 minute.
+- `task_timeout` (duration string | ex: "1h5m2s") - Timeout for Proxmox tasks such as cloning. Use at least one second
+  (for example, `"10m"`). The API client uses whole seconds and truncates
+  fractions. Omitting this option or setting it to zero selects one minute.
+
+- `disable_power_retries` (bool) - Send each start, shutdown or stop request only once. By default the
+  API client retries these requests on errors, including task timeouts.
+  To inspect the VM after a failure, also run Packer with `-on-error=abort`.
+  Check the task and VM state before retrying a build. Defaults to `false`.
 
 - `vm_name` (string) - Name of the virtual machine during creation. If not
   given, a random uuid will be used.
@@ -267,8 +286,13 @@ boot time.
 - `template_description` (string) - Description of the template, visible in
   the Proxmox interface.
 
-- `skip_convert_to_template` (bool) - Skip converting the VM to a template on completion of build.
-  Defaults to `false`
+- `skip_convert_to_template` (bool) - Keep the build result as a VM instead of converting it to a template.
+  By default Packer restarts the VM after applying the final configuration.
+  Defaults to `false`.
+
+- `stop_after_build` (bool) - Leave the VM powered off after applying the final configuration.
+  Requires `skip_convert_to_template = true`. Defaults to `false`.
+  This does not change the VM's `onboot` setting.
 
 - `cloud_init` (bool) - If true, add an empty Cloud-Init CDROM drive after the virtual
   machine has been converted to a template. Defaults to `false`.
@@ -712,7 +736,10 @@ In HCL2:
 
 - `type` (string) - Bus type that the ISO will be mounted on. Can be `ide`, `sata` or `scsi`. Defaults to `ide`.
 
-- `index` (string) - Optional: Used in combination with `type` to statically assign an ISO to a bus index.
+- `index` (string) - Optional bus index. Set `type` and `index` together to assign a fixed
+  CD-ROM slot. Use 0 to 3 for `ide`,
+  0 to 5 for `sata`, or 0 to 30 for `scsi`. Each fixed bus and index
+  pair must be unique across the boot ISO and additional ISOs.
 
 - `iso_file` (string) - Path to the ISO file to boot from, expressed as a
   proxmox datastore path, for example

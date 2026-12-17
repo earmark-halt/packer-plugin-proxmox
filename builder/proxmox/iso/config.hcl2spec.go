@@ -87,6 +87,7 @@ type FlatConfig struct {
 	Node                            *string                       `mapstructure:"node" required:"true" cty:"node" hcl:"node"`
 	Pool                            *string                       `mapstructure:"pool" cty:"pool" hcl:"pool"`
 	TaskTimeout                     *string                       `mapstructure:"task_timeout" cty:"task_timeout" hcl:"task_timeout"`
+	DisablePowerRetries             *bool                         `mapstructure:"disable_power_retries" cty:"disable_power_retries" hcl:"disable_power_retries"`
 	VMName                          *string                       `mapstructure:"vm_name" cty:"vm_name" hcl:"vm_name"`
 	VMID                            *int                          `mapstructure:"vm_id" cty:"vm_id" hcl:"vm_id"`
 	Tags                            *string                       `mapstructure:"tags" cty:"tags" hcl:"tags"`
@@ -116,6 +117,7 @@ type FlatConfig struct {
 	TemplateName                    *string                       `mapstructure:"template_name" cty:"template_name" hcl:"template_name"`
 	TemplateDescription             *string                       `mapstructure:"template_description" cty:"template_description" hcl:"template_description"`
 	SkipConvertToTemplate           *bool                         `mapstructure:"skip_convert_to_template" cty:"skip_convert_to_template" hcl:"skip_convert_to_template"`
+	StopAfterBuild                  *bool                         `mapstructure:"stop_after_build" cty:"stop_after_build" hcl:"stop_after_build"`
 	CloudInit                       *bool                         `mapstructure:"cloud_init" cty:"cloud_init" hcl:"cloud_init"`
 	CloudInitStoragePool            *string                       `mapstructure:"cloud_init_storage_pool" cty:"cloud_init_storage_pool" hcl:"cloud_init_storage_pool"`
 	CloudInitDiskType               *string                       `mapstructure:"cloud_init_disk_type" cty:"cloud_init_disk_type" hcl:"cloud_init_disk_type"`
@@ -223,6 +225,7 @@ func (*FlatConfig) HCL2Spec() map[string]hcldec.Spec {
 		"node":                                &hcldec.AttrSpec{Name: "node", Type: cty.String, Required: false},
 		"pool":                                &hcldec.AttrSpec{Name: "pool", Type: cty.String, Required: false},
 		"task_timeout":                        &hcldec.AttrSpec{Name: "task_timeout", Type: cty.String, Required: false},
+		"disable_power_retries":               &hcldec.AttrSpec{Name: "disable_power_retries", Type: cty.Bool, Required: false},
 		"vm_name":                             &hcldec.AttrSpec{Name: "vm_name", Type: cty.String, Required: false},
 		"vm_id":                               &hcldec.AttrSpec{Name: "vm_id", Type: cty.Number, Required: false},
 		"tags":                                &hcldec.AttrSpec{Name: "tags", Type: cty.String, Required: false},
@@ -252,6 +255,7 @@ func (*FlatConfig) HCL2Spec() map[string]hcldec.Spec {
 		"template_name":                       &hcldec.AttrSpec{Name: "template_name", Type: cty.String, Required: false},
 		"template_description":                &hcldec.AttrSpec{Name: "template_description", Type: cty.String, Required: false},
 		"skip_convert_to_template":            &hcldec.AttrSpec{Name: "skip_convert_to_template", Type: cty.Bool, Required: false},
+		"stop_after_build":                    &hcldec.AttrSpec{Name: "stop_after_build", Type: cty.Bool, Required: false},
 		"cloud_init":                          &hcldec.AttrSpec{Name: "cloud_init", Type: cty.Bool, Required: false},
 		"cloud_init_storage_pool":             &hcldec.AttrSpec{Name: "cloud_init_storage_pool", Type: cty.String, Required: false},
 		"cloud_init_disk_type":                &hcldec.AttrSpec{Name: "cloud_init_disk_type", Type: cty.String, Required: false},

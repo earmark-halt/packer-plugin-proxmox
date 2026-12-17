@@ -8,6 +8,7 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+	"time"
 
 	packersdk "github.com/hashicorp/packer-plugin-sdk/packer"
 	"github.com/stretchr/testify/require"
@@ -747,6 +748,82 @@ func TestPCIDeviceMapping(t *testing.T) {
 			case tc.expectedError != nil && !strings.Contains(err.Error(), tc.expectedError.Error()):
 				t.Errorf("expected config preparation errors to match - want %q, got %q", tc.expectedError, err)
 			}
+		})
+	}
+}
+
+func TestStopAfterBuild(t *testing.T) {
+	cfg := mandatoryConfig(t)
+	cfg["stop_after_build"] = true
+	var c Config
+	_, _, err := c.Prepare(&c, cfg)
+	if err == nil || !strings.Contains(err.Error(), "stop_after_build requires skip_convert_to_template") {
+		t.Fatalf("expected a validation error for a template, got %v", err)
+	}
+
+	cfg["skip_convert_to_template"] = true
+	c = Config{}
+	_, _, err = c.Prepare(&c, cfg)
+	if err != nil || !c.StopAfterBuild {
+		t.Fatalf("expected a stopped VM, got stop_after_build=%t, err=%v", c.StopAfterBuild, err)
+	}
+}
+
+func TestAdditionalISOSlots(t *testing.T) {
+	for _, tc := range []struct {
+		bus, index string
+		valid      bool
+	}{
+		{"ide", "", true}, {"ide", "0", false}, {"ide", "3", true},
+		{"ide", "4", false}, {"ide", "-1", false}, {"ide", "01", false},
+		{"sata", "0", true}, {"sata", "5", true}, {"sata", "6", false},
+		{"scsi", "30", true}, {"scsi", "31", false}, {"scsi", "x", false},
+	} {
+		t.Run(tc.bus+"-"+tc.index, func(t *testing.T) {
+			cfg := mandatoryConfig(t)
+			cfg["additional_iso_files"] = []map[string]interface{}{
+				{"iso_file": "local:iso/a.iso", "device": "ide0"},
+				{"iso_file": "local:iso/b.iso", "type": tc.bus, "index": tc.index},
+			}
+			var c Config
+			_, _, err := c.Prepare(&c, cfg)
+			if tc.valid && err != nil {
+				t.Fatal(err)
+			}
+			if !tc.valid && (err == nil || !strings.Contains(err.Error(), "additional_iso_files[1]")) {
+				t.Fatalf("expected an error for the second ISO, got %v", err)
+			}
+		})
+	}
+}
+
+func TestTaskTimeout(t *testing.T) {
+	for _, tc := range []struct {
+		value string
+		want  time.Duration
+	}{
+		{"", time.Minute},
+		{"0s", time.Minute},
+		{"-1s", 0},
+		{"500ms", 0},
+		{"999999999ns", 0},
+		{"1s", time.Second},
+		{"1500ms", 1500 * time.Millisecond},
+		{"5m", 5 * time.Minute},
+	} {
+		t.Run(tc.value, func(t *testing.T) {
+			cfg := mandatoryConfig(t)
+			if tc.value != "" {
+				cfg["task_timeout"] = tc.value
+			}
+			var c Config
+			_, _, err := c.Prepare(&c, cfg)
+			if tc.want == 0 {
+				require.ErrorContains(t, err, "task_timeout")
+				return
+			}
+			require.NoError(t, err)
+			require.Equal(t, tc.want, c.TaskTimeout)
 		})
 	}
 }
