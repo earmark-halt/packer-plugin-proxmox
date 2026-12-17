@@ -118,8 +118,8 @@ func TestConvertToTemplate(t *testing.T) {
 				t.Errorf("Expected artifact_id state present=%v was present=%v", c.expectArtifactIdSet, artifactIdWasSet)
 			}
 
-			if c.expectArtifactIdSet && artifactId != vmid {
-				t.Errorf("Expected artifact_id state to be set to %d, got %v", vmid, artifactId)
+			if c.expectArtifactIdSet && artifactId != int(vmid) {
+				t.Errorf("Expected artifact_id state to be set to int(%d), got %T(%v)", vmid, artifactId, artifactId)
 			}
 
 			if c.expectArtifactType == "" && artifactTypeWasSet {

@@ -33,29 +33,25 @@ type ProxmoxVMCreator interface {
 	Create(context.Context, proxmox.ConfigQemu, multistep.StateBag) (*proxmox.VmRef, error)
 }
 type vmStarter interface {
-	CheckVmRef(vmr *proxmox.VmRef) (err error)
-	DeleteVm(vmr *proxmox.VmRef) (exitStatus string, err error)
-	GetNextID(int) (int, error)
-	GetVmConfig(vmr *proxmox.VmRef) (vmConfig map[string]interface{}, err error)
-	GetVmRefsByName(vmName string) (vmrs []*proxmox.VmRef, err error)
-	SetVmConfig(*proxmox.VmRef, map[string]interface{}) (interface{}, error)
-	GetVmState(vmr *proxmox.VmRef) (vmState map[string]interface{}, err error)
-	StartVm(*proxmox.VmRef) (string, error)
-	StopVm(*proxmox.VmRef) (string, error)
+	CheckVmRef(context.Context, *proxmox.VmRef) error
+	DeleteVm(context.Context, *proxmox.VmRef) (string, error)
+	GetVmConfig(context.Context, *proxmox.VmRef) (map[string]interface{}, error)
+	GetVmRefsByName(context.Context, proxmox.GuestName) ([]*proxmox.VmRef, error)
+	GetVmState(context.Context, *proxmox.VmRef) (map[string]interface{}, error)
+	StartVm(context.Context, *proxmox.VmRef) (string, error)
+	StopVm(context.Context, *proxmox.VmRef) (string, error)
 }
 
-var (
-	maxDuplicateIDRetries = 3
-)
+var _ vmStarter = &proxmox.Client{}
 
 // Check if the given builder configuration maps to an existing VM template on the Proxmox cluster.
 // Returns an empty *proxmox.VmRef when no matching ID or name is found.
-func getExistingTemplate(c *Config, client vmStarter) (*proxmox.VmRef, error) {
+func getExistingTemplate(ctx context.Context, c *Config, client vmStarter) (*proxmox.VmRef, error) {
 	vmRef := &proxmox.VmRef{}
 	if c.VMID > 0 {
 		log.Printf("looking up VM with ID %d", c.VMID)
 		vmRef = proxmox.NewVmRef(proxmox.GuestID(c.VMID))
-		err := client.CheckVmRef(vmRef)
+		err := client.CheckVmRef(ctx, vmRef)
 		if err != nil {
 			// expect an error if no VM is found
 			// the error string is defined in GetVmInfo() of proxmox-api-go
@@ -76,7 +72,7 @@ func getExistingTemplate(c *Config, client vmStarter) (*proxmox.VmRef, error) {
 			templateName = c.VMName
 		}
 		log.Printf("looking up VMs with name '%s'", templateName)
-		vmRefs, err := client.GetVmRefsByName(templateName)
+		vmRefs, err := client.GetVmRefsByName(ctx, proxmox.GuestName(templateName))
 		if err != nil {
 			// expect an error if no VMs are found
 			// the error string is defined in GetVmRefsByName() of proxmox-api-go
@@ -101,7 +97,7 @@ func getExistingTemplate(c *Config, client vmStarter) (*proxmox.VmRef, error) {
 		return vmRef, nil
 	}
 	log.Printf("check if VM %d is a template", vmRef.VmId())
-	vmConfig, err := client.GetVmConfig(vmRef)
+	vmConfig, err := client.GetVmConfig(ctx, vmRef)
 	if err != nil {
 		return &proxmox.VmRef{}, err
 	}
@@ -186,7 +182,7 @@ func (s *stepStartVM) Run(ctx context.Context, state multistep.StateBag) multist
 
 	if c.PackerForce {
 		ui.Say("Force set, checking for existing artifact on PVE cluster")
-		vmRef, err := getExistingTemplate(c, client)
+		vmRef, err := getExistingTemplate(ctx, c, client)
 		if err != nil {
 			state.Put("error", err)
 			ui.Error(err.Error())
@@ -196,7 +192,7 @@ func (s *stepStartVM) Run(ctx context.Context, state multistep.StateBag) multist
 			ui.Say(fmt.Sprintf("found existing resource with ID %d on PVE node %s, deleting it", vmRef.VmId(), vmRef.Node()))
 			// If building a VM artifact and c.PackerForce is true,
 			// running VMs can't be deleted. Stop before deleting.
-			vmState, err := client.GetVmState(vmRef)
+			vmState, err := client.GetVmState(ctx, vmRef)
 			if err != nil {
 				state.Put("error", err)
 				ui.Error(fmt.Sprintf("error getting VM state: %s", err.Error()))
@@ -204,14 +200,14 @@ func (s *stepStartVM) Run(ctx context.Context, state multistep.StateBag) multist
 			}
 			if vmState["status"] == "running" {
 				log.Printf("VM %d running, stopping for deletion", vmRef.VmId())
-				_, err = client.StopVm(vmRef)
+				_, err = client.StopVm(ctx, vmRef)
 				if err != nil {
 					state.Put("error", err)
 					ui.Error(fmt.Sprintf("error stopping resource: %s", err.Error()))
 					return multistep.ActionHalt
 				}
 			}
-			_, err = client.DeleteVm(vmRef)
+			_, err = client.DeleteVm(ctx, vmRef)
 			if err != nil {
 				state.Put("error", err)
 				ui.Error(fmt.Sprintf("error deleting resource: %s", err.Error()))
@@ -232,7 +228,7 @@ func (s *stepStartVM) Run(ctx context.Context, state multistep.StateBag) multist
 	if c.Pool != "" {
 		config.Pool = new(proxmox.PoolName(c.Pool))
 	}
-	// The original race condition is fixed.
+	// The typed client allocates the ID when the caller omits it.
 	vmr, err := s.vmCreator.Create(ctx, config, state)
 	if err != nil {
 		err = fmt.Errorf("Error creating VM: %s", err)
@@ -250,7 +246,7 @@ func (s *stepStartVM) Run(ctx context.Context, state multistep.StateBag) multist
 	state.Put("instance_id", vmr.VmId())
 
 	ui.Say("Starting VM")
-	_, err = client.StartVm(vmr)
+	_, err = client.StartVm(ctx, vmr)
 	if err != nil {
 		err := fmt.Errorf("Error starting VM: %s", err)
 		state.Put("error", err)
@@ -842,6 +838,7 @@ func generateProxmoxEfi(efi efiConfig) *proxmox.EfiDisk {
 	}
 
 	dev := proxmox.EfiDisk{
+		ImportFrom:      efi.ImportFrom,
 		PreEnrolledKeys: new(efi.PreEnrolledKeys),
 		Storage:         new(proxmox.StorageName(efi.EFIStoragePool)),
 	}
