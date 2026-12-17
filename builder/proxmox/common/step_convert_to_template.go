@@ -57,7 +57,8 @@ func (s *stepConvertToTemplate) Run(ctx context.Context, state multistep.StateBa
 	}
 
 	log.Printf("artifact_id: %d", vmRef.VmId())
-	state.Put("artifact_id", vmRef.VmId())
+	// Builder.Run reads the ID as an int from the shared state.
+	state.Put("artifact_id", int(vmRef.VmId()))
 
 	return multistep.ActionContinue
 }
