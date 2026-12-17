@@ -45,6 +45,18 @@ func TestTokenAuth(t *testing.T) {
 	require.NoError(t, err)
 }
 
+func TestTokenAuthRequiresTokenIDInUsername(t *testing.T) {
+	pmURL, err := url.Parse("https://example.invalid/api2/json")
+	require.NoError(t, err)
+	_, err = newProxmoxClient(context.Background(), Config{
+		proxmoxURL: pmURL,
+		Username:   "dummy@vmhost",
+		Token:      "example-value",
+	})
+	require.Error(t, err)
+	require.NotContains(t, err.Error(), "example-value")
+}
+
 func TestLogin(t *testing.T) {
 	mockAPI := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, req *http.Request) {
 		// mock ticketing api

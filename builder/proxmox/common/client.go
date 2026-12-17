@@ -45,7 +45,7 @@ func newProxmoxClient(ctx context.Context, config Config) (*proxmox.Client, erro
 		// configure token auth
 		log.Print("using token auth")
 		var token proxmox.ApiToken
-		if err = token.Parse(config.Username + "!" + config.Token); err != nil {
+		if err = token.Parse(config.Username + "=" + config.Token); err != nil {
 			return nil, err
 		}
 		client.SetAPIToken(token)
