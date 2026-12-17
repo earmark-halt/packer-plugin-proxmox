@@ -407,6 +407,12 @@ type diskConfig struct {
 //
 // ```
 type efiConfig struct {
+	// Optional volume ID or node-local path containing a prepared OVMF variable
+	// store. Only supported by the ISO builder with `bios = "ovmf"`. The storage
+	// pool is the destination. The node must have access to the trusted source.
+	// Set `efi_type` and `pre_enrolled_keys` to match its contents. Packer does
+	// not upload the source or verify the imported keys.
+	ImportFrom string `mapstructure:"import_from"`
 	// Name of the Proxmox storage pool to store the EFI disk on.
 	EFIStoragePool string `mapstructure:"efi_storage_pool"`
 	// The format of the file backing the disk. Can be
@@ -920,8 +926,16 @@ func (c *Config) Prepare(upper interface{}, raws ...interface{}) ([]string, []st
 			c.EFIConfig.EFIType = "4m"
 		}
 	} else {
-		if c.EFIConfig.EFIType != "" || c.EFIConfig.PreEnrolledKeys {
+		if c.EFIConfig.EFIType != "" || c.EFIConfig.PreEnrolledKeys || c.EFIConfig.ImportFrom != "" {
 			errs = packersdk.MultiErrorAppend(errs, errors.New("efi_storage_pool not set for efi_config"))
+		}
+	}
+	if c.EFIConfig.ImportFrom != "" {
+		if c.BIOS != "ovmf" {
+			errs = packersdk.MultiErrorAppend(errs, errors.New("efi_config.import_from requires ovmf BIOS"))
+		}
+		if err := generateProxmoxEfi(c.EFIConfig).Validate(nil); err != nil {
+			errs = packersdk.MultiErrorAppend(errs, fmt.Errorf("efi_config.import_from: %w", err))
 		}
 	}
 	if c.TPMConfig != (tpmConfig{}) {

@@ -842,6 +842,7 @@ func generateProxmoxEfi(efi efiConfig) *proxmox.EfiDisk {
 	}
 
 	dev := proxmox.EfiDisk{
+		ImportFrom:      efi.ImportFrom,
 		PreEnrolledKeys: new(efi.PreEnrolledKeys),
 		Storage:         new(proxmox.StorageName(efi.EFIStoragePool)),
 	}

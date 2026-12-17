@@ -826,6 +826,12 @@ Usage example (JSON):
 
 <!-- Code generated from the comments of the efiConfig struct in builder/proxmox/common/config.go; DO NOT EDIT MANUALLY -->
 
+- `import_from` (string) - Optional volume ID or node-local path containing a prepared OVMF variable
+  store. Only supported by the ISO builder with `bios = "ovmf"`. The storage
+  pool is the destination. The node must have access to the trusted source.
+  Set `efi_type` and `pre_enrolled_keys` to match its contents. Packer does
+  not upload the source or verify the imported keys.
+
 - `efi_storage_pool` (string) - Name of the Proxmox storage pool to store the EFI disk on.
 
 - `efi_format` (string) - The format of the file backing the disk. Can be

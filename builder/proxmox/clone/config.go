@@ -76,6 +76,9 @@ func (c *Config) Prepare(raws ...interface{}) ([]string, []string, error) {
 	if merrs != nil {
 		errs = packersdk.MultiErrorAppend(errs, merrs)
 	}
+	if c.EFIConfig.ImportFrom != "" {
+		errs = packersdk.MultiErrorAppend(errs, errors.New("efi_config.import_from is only supported by the ISO builder"))
+	}
 
 	if c.CloneVM == "" && c.CloneVMID == 0 {
 		errs = packersdk.MultiErrorAppend(errs, errors.New("one of clone_vm or clone_vm_id must be specified"))

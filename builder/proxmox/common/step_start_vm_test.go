@@ -1463,3 +1463,21 @@ func TestGenerateProxmoxDisks(t *testing.T) {
 		})
 	}
 }
+
+func TestGenerateImportedEFI(t *testing.T) {
+	const source = "local:import/vars.raw"
+	for _, enrolled := range []bool{false, true} {
+		disk := generateProxmoxEfi(efiConfig{
+			EFIStoragePool: "local-lvm", EFIType: "4m",
+			PreEnrolledKeys: enrolled, ImportFrom: source,
+		})
+		if disk.ImportFrom != source || disk.Validate(nil) != nil ||
+			disk.PreEnrolledKeys == nil || *disk.PreEnrolledKeys != enrolled {
+			t.Fatalf("unexpected EFI parameters: %+v", disk)
+		}
+	}
+	plain := generateProxmoxEfi(efiConfig{EFIStoragePool: "local-lvm", EFIType: "4m"})
+	if plain.ImportFrom != "" || plain.Delete {
+		t.Fatalf("unexpected import on ordinary creation: %+v", plain)
+	}
+}
