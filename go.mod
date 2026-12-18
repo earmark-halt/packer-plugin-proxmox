@@ -141,3 +141,5 @@ require (
 )
 
 replace github.com/zclconf/go-cty => github.com/nywilken/go-cty v1.13.3 // added by packer-sdc fix as noted in github.com/hashicorp/packer-plugin-sdk/issues/187
+
+replace github.com/Telmate/proxmox-api-go => github.com/earmark-halt/proxmox-api-go v0.0.0-20261218105229-c52209fa74eb
