@@ -2,7 +2,7 @@
 set -euo pipefail
 export CGO_ENABLED=0 GOWORK=off GOTOOLCHAIN=local
 module=github.com/hashicorp/packer-plugin-proxmox
-version=0.1.0
+version=0.2.0
 out=${1:?Pass an output directory}
 mkdir -p "$out"
 test "$(go env GOVERSION)" = go1.25.11

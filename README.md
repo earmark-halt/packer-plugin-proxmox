@@ -1,6 +1,6 @@
 # Packer plugin for Proxmox VE · community fork
 
-[Release v0.1.0](https://github.com/earmark-halt/packer-plugin-proxmox/releases/tag/v0.1.0) combines the ISO and Clone builders from [upstream a65d883](https://github.com/hashicorp/packer-plugin-proxmox/tree/a65d8836b544b8f4224469b98db9d4d9a2200bdf) with seven changes under review. This fork has its own release numbering and plugin source. The builder names remain `proxmox-iso` and `proxmox-clone`.
+Version 0.2.0 combines the ISO and Clone builders of [v0.1.0](https://github.com/earmark-halt/packer-plugin-proxmox/releases/tag/v0.1.0) with support for prepared EFI variable stores, private task logs and an optional [first-boot check](verification/first-boot.md). Templates can keep their existing builder names and settings. The fork has its own release numbering and plugin source.
 
 ## Install with Packer
 
@@ -11,24 +11,50 @@ packer {
   required_plugins {
     proxmox = {
       source  = "github.com/earmark-halt/proxmox"
-      version = "= 0.1.0"
+      version = "= 0.2.0"
     }
   }
 }
 ```
 
-Run `packer init` and `packer validate` against the template. Release archives are available for Linux and macOS on amd64 and arm64. To check installation in a clean directory with Packer 1.16.3, run the following commands from a checkout of the release tag.
+Use Packer 1.16.3. To install from a local distribution, verify and unpack the matching archive for Linux or macOS on amd64 or arm64. Run the following commands from this checkout with the absolute path to the extracted binary in `PLUGIN`. Once the version is available on the release service, you can also use `packer init` with this requirement.
 
 ```sh
 export PACKER_PLUGIN_PATH="$(mktemp -d)"
-packer init examples/validation.pkr.hcl
+packer plugins install --path "$PLUGIN" github.com/earmark-halt/proxmox
 packer plugins required examples/validation.pkr.hcl
 packer validate examples/validation.pkr.hcl
 ```
 
 The [validation example](examples/validation.pkr.hcl) uses a reserved hostname and placeholder credentials. It is only for validation. A real installation needs an accessible ISO, trusted TLS configuration, credentials supplied at runtime, and a provisioner or communicator that waits for the guest to finish. With `communicator = "none"`, arrange that wait explicitly.
 
-## Changes in this release
+## New in 0.2.0
+
+### Prepared EFI variable stores
+
+Set `bios = "ovmf"` in an ISO build. Prepare a trusted raw VARS file for the matching firmware layout. Only public certificates, signature databases and firmware variables belong in the file.
+
+```hcl
+efi_config {
+  efi_storage_pool  = "pool"
+  efi_format        = "raw"
+  efi_type          = "4m"
+  pre_enrolled_keys = false
+  import_from       = "data:import/vars.raw"
+}
+```
+
+`import_from` accepts a storage volume ID or an absolute path on the target node. Use a simple path without whitespace, property delimiters or traversal components. Check that your PVE version, storage and principal allow that source. Absolute paths may require privileges unavailable to a token. The builder requests a new disk once, at creation. It never reapplies the source during finalization. Clone builds reject both new EFI options. Replace or verify firmware separately when cloning a guest.
+
+`ms_cert` records the Proxmox certificate generation. It requires `efi_type = "4m"` and `pre_enrolled_keys = true`. Use `2023k` only if the corresponding Microsoft KEK, Windows UEFI CA and Microsoft UEFI CA are present. Older labels `2011`, `2023` and `2023w` are accepted for compatibility. Neither marker proves the contents of a store or the guest's Secure Boot state. Verify the actual disk before use and confirm enforcement inside the guest.
+
+### Installation without a network
+
+The [verified ISO example](examples/verified.pkr.hcl) shows a fixed guest ID, explicit CD-ROM slots, a local verifier, guest-initiated shutdown and a disk-only final configuration. Read the [protocol, prerequisites and recovery procedure](verification/first-boot.md) before using this mode. It needs a trusted verifier and exclusive control over the guest and its media. A PVE start request cannot atomically compare the configuration digest.
+
+The optional `tls_ca_file` scopes a trusted PEM bundle to the client. A unique `task_log` can also capture task identifiers for standard builds. Without `before_start_command`, normal VM lifecycle and cleanup behavior still apply.
+
+## Features retained from 0.1.0
 
 | Behavior | Usage | Upstream review |
 | --- | --- | --- |
@@ -44,17 +70,18 @@ The [validation example](examples/validation.pkr.hcl) uses a reserved hostname a
 
 Proxmox can finish an accepted task after Packer exits. With `-on-error=abort`, check the task, VM state, pending configuration and volumes before retrying or cleaning up. A debug pause leaves the configuration unlocked. Verify device identity and contents independently before writing to a disk. A serial can be reused. Keep debug output private.
 
-The [EFI import preview](https://github.com/earmark-halt/packer-plugin-proxmox/tree/5b9dab84a6e01cc01d1495818e67c52e27b557cb) depends on a different API client and is distributed separately.
+The [earlier EFI preview](https://github.com/earmark-halt/packer-plugin-proxmox/tree/5b9dab84a6e01cc01d1495818e67c52e27b557cb) targeted a separate client migration. This version ports only the required changes to the client used by the previous distribution. See `go.mod` and `go.sum` for the exact dependency and checksum.
 
 ## Verification
 
-On Proxmox VE 9.3.1 with KVM, the combined builder installed Ubuntu Server 26.04.1 from a four-drive configuration. The VM started once. Packer removed all four CD-ROMs, left no pending changes and returned a stopped VM. The [disk observations](verification/serial-observations.csv) cover separate ISO, Clone and compatibility runs. The individual reviews above report the interruption and lost-response tests.
+On Proxmox VE 9.3.1 with KVM, version 0.1.0 installed Ubuntu Server 26.04.1 from a four-drive configuration. The VM started once. Packer removed all four CD-ROMs, left no pending changes and returned a stopped VM. The [disk observations](verification/serial-observations.csv) cover separate ISO, Clone and compatibility runs. The individual reviews above report the interruption and lost-response tests.
 
 To repeat the offline checks with the isolated plugin directory above, use Python 3 and Go 1.25.11.
 
 ```sh
 python3 verification/serials.py
 python3 verification/slots.py
+python3 verification/first_boot.py
 go mod verify
 go vet ./...
 go test -race ./...
@@ -62,18 +89,18 @@ go test -race ./...
 
 ## Verify or rebuild the distribution
 
-The signed Git tag and detached checksum signature use OpenPGP fingerprint `DEFE302C69677F75B37FB86FA04061B8280B342F`. Verify the fingerprint independently before trusting the key. Download the ZIP for your platform and the two checksum files from the release. For example, with the public key in your keyring and the Linux amd64 archive in the current directory, run the commands below and check for a matching signature and an OK checksum.
+Verify the Git tag and detached checksum signature with OpenPGP fingerprint `DEFE302C69677F75B37FB86FA04061B8280B342F`. Verify the fingerprint independently before trusting the key. Download the ZIP for your platform and the two checksum files from the distribution. For example, with the public key in your keyring and the Linux amd64 archive in the current directory, run the commands below and check for a matching signature and an OK checksum.
 
 ```sh
-gpg --verify packer-plugin-proxmox_v0.1.0_SHA256SUMS.sig packer-plugin-proxmox_v0.1.0_SHA256SUMS
-grep 'linux_amd64.zip$' packer-plugin-proxmox_v0.1.0_SHA256SUMS | sha256sum -c -
+gpg --verify packer-plugin-proxmox_v0.2.0_SHA256SUMS.sig packer-plugin-proxmox_v0.2.0_SHA256SUMS
+grep 'linux_amd64.zip$' packer-plugin-proxmox_v0.2.0_SHA256SUMS | sha256sum -c -
 ```
 
 To build the four binaries from the tagged source with Go 1.25.11, run the following commands from the repository root. Compare the binary for your platform with the extracted release binary.
 
 ```sh
-git verify-tag v0.1.0
-git checkout --detach v0.1.0
+git verify-tag v0.2.0
+git checkout --detach v0.2.0
 bash scripts/build-fork.sh dist
 ```
 
