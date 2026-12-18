@@ -130,6 +130,10 @@ in the image's Cloud-Init settings for provisioning.
   To inspect the VM after a failure, also run Packer with `-on-error=abort`.
   Check the task and VM state before retrying a build. Defaults to `false`.
 
+- `task_log` (string) - Absolute path to a new private JSON Lines file for the original Proxmox
+  task IDs. Use a trusted directory. UPIDs include a node and user identity.
+  Protect this log and reconcile against the server after interruptions.
+
 - `vm_name` (string) - Name of the virtual machine during creation. If not
   given, a random uuid will be used.
 

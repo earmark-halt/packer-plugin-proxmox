@@ -37,7 +37,7 @@ func newProxmoxClient(config Config) (*proxmox.Client, error) {
 		return nil, err
 	}
 
-	*proxmox.Debug = config.PackerDebug
+	// SDK debug pauses must never enable HTTP dumps containing credentials.
 
 	if config.Token != "" {
 		// configure token auth

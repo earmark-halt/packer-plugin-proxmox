@@ -58,6 +58,15 @@ func (b *Builder) Run(ctx context.Context, ui packersdk.Ui, hook packersdk.Hook,
 		return nil, err
 	}
 
+	var tasks *taskLog
+	if b.config.TaskLog != "" {
+		tasks, err = newTaskLog(b.config.TaskLog)
+		if err != nil {
+			return nil, err
+		}
+		b.proxmoxClient.ObserveTasks(tasks.observe)
+		state.Put("taskLog", tasks)
+	}
 	// Set up the state
 	state.Put("config", &b.config)
 	state.Put("proxmoxClient", b.proxmoxClient)
@@ -130,6 +139,15 @@ func (b *Builder) Run(ctx context.Context, ui packersdk.Ui, hook packersdk.Hook,
 	}
 	b.runner = commonsteps.NewRunner(steps, b.config.PackerConfig, ui)
 	b.runner.Run(ctx, state)
+	if tasks != nil {
+		b.proxmoxClient.ObserveTasks(nil)
+		if err := tasks.close(); err != nil {
+			if original, ok := state.Get("error").(error); ok {
+				err = errors.Join(original, err)
+			}
+			return nil, fmt.Errorf("task log error, reconcile before retrying: %w", err)
+		}
+	}
 	// If there was an error, return that
 	if rawErr, ok := state.GetOk("error"); ok {
 		return nil, rawErr.(error)

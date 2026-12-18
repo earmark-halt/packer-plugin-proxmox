@@ -12,6 +12,7 @@ import (
 	"log"
 	"net/url"
 	"os"
+	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
@@ -90,6 +91,10 @@ type Config struct {
 	// To inspect the VM after a failure, also run Packer with `-on-error=abort`.
 	// Check the task and VM state before retrying a build. Defaults to `false`.
 	DisablePowerRetries bool `mapstructure:"disable_power_retries"`
+	// Absolute path to a new private JSON Lines file for the original Proxmox
+	// task IDs. Use a trusted directory. UPIDs include a node and user identity.
+	// Protect this log and reconcile against the server after interruptions.
+	TaskLog string `mapstructure:"task_log"`
 
 	// Name of the virtual machine during creation. If not
 	// given, a random uuid will be used.
@@ -718,6 +723,9 @@ func (c *Config) Prepare(upper interface{}, raws ...interface{}) ([]string, []st
 	// Technically Proxmox VMIDs are unsigned 32bit integers, but are limited to
 	// the range 100-999999999. Source:
 	// https://pve-devel.pve.proxmox.narkive.com/Pa6mH1OP/avoiding-vmid-reuse#post8
+	if c.TaskLog != "" && !filepath.IsAbs(c.TaskLog) {
+		errs = packersdk.MultiErrorAppend(errs, errors.New("task_log must be an absolute path"))
+	}
 	if c.VMID != 0 && (c.VMID < 100 || c.VMID > 999999999) {
 		errs = packersdk.MultiErrorAppend(errs, errors.New("vm_id must be in range 100-999999999"))
 	}
