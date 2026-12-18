@@ -98,6 +98,19 @@ type Config struct {
 	// task IDs. Use a trusted directory. UPIDs include a node and user identity.
 	// Protect this log and reconcile against the server after interruptions.
 	TaskLog string `mapstructure:"task_log"`
+	// For new ISO-built VMs, run a trusted local verifier with this argument
+	// vector before starting the VM. The executable path must be absolute.
+	// See the first boot verification protocol for input and required output.
+	// Enables single submissions and preserves the VM on errors.
+	BeforeStartCommand []string `mapstructure:"before_start_command"`
+	// Deadline for the verifier and both stopped VM checks. Defaults to 2m.
+	BeforeStartTimeout time.Duration `mapstructure:"before_start_timeout"`
+	// Wait for the guest to power itself off after provisioning. Required for
+	// verified builds. No shutdown or forced stop is sent on timeout.
+	ShutdownTimeout time.Duration `mapstructure:"shutdown_timeout"`
+	// Boot order for a verified, stopped VM after removing all CD-ROMs.
+	// Specify one disk, for example "order=scsi0".
+	FinalBoot string `mapstructure:"final_boot"`
 
 	// Name of the virtual machine during creation. If not
 	// given, a random uuid will be used.
@@ -283,6 +296,10 @@ type ISOsConfig struct {
 	// `local:iso/Fedora-Server-dvd-x86_64-29-1.2.iso`.
 	// Either `iso_file` OR `iso_url` must be specifed.
 	ISOFile string `mapstructure:"iso_file"`
+	// For verified installations, the expected replacement ISO at this slot
+	// after provisioning. The provisioner is responsible for the media change.
+	// Omit to require the original medium throughout the build.
+	FinalISOFile string `mapstructure:"final_iso_file"`
 	// Proxmox storage pool onto which to upload
 	// the ISO file.
 	ISOStoragePool string `mapstructure:"iso_storage_pool"`
@@ -725,12 +742,12 @@ func (c *Config) Prepare(upper interface{}, raws ...interface{}) ([]string, []st
 	if c.TLSCAFile != "" && c.SkipCertValidation {
 		errs = packersdk.MultiErrorAppend(errs, errors.New("tls_ca_file conflicts with insecure_skip_tls_verify"))
 	}
-	// Technically Proxmox VMIDs are unsigned 32bit integers, but are limited to
-	// the range 100-999999999. Source:
-	// https://pve-devel.pve.proxmox.narkive.com/Pa6mH1OP/avoiding-vmid-reuse#post8
 	if c.TaskLog != "" && !filepath.IsAbs(c.TaskLog) {
 		errs = packersdk.MultiErrorAppend(errs, errors.New("task_log must be an absolute path"))
 	}
+	// Technically Proxmox VMIDs are unsigned 32bit integers, but are limited to
+	// the range 100-999999999. Source:
+	// https://pve-devel.pve.proxmox.narkive.com/Pa6mH1OP/avoiding-vmid-reuse#post8
 	if c.VMID != 0 && (c.VMID < 100 || c.VMID > 999999999) {
 		errs = packersdk.MultiErrorAppend(errs, errors.New("vm_id must be in range 100-999999999"))
 	}

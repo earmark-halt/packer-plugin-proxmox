@@ -46,6 +46,10 @@ func newProxmoxClient(config Config) (*proxmox.Client, error) {
 		},
 	}
 
+	if config.BeforeStartCommand != nil {
+		httpClient.Timeout = config.TaskTimeout
+		httpClient.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	}
 	client, err := proxmox.NewClient(strings.TrimSuffix(config.proxmoxURL.String(), "/"), httpClient, "", tlsConfig, "", int(config.TaskTimeout.Seconds()))
 	if err != nil {
 		return nil, err

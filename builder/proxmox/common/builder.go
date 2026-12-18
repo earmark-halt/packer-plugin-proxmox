@@ -73,6 +73,10 @@ func (b *Builder) Run(ctx context.Context, ui packersdk.Ui, hook packersdk.Hook,
 	state.Put("hook", hook)
 	state.Put("ui", ui)
 
+	if b.config.BeforeStartCommand != nil {
+		state.Put("verifiedVM", &verifiedVM{c: &b.config, api: b.proxmoxClient, log: tasks})
+	}
+
 	comm := &b.config.Comm
 
 	// Build the steps
@@ -93,11 +97,13 @@ func (b *Builder) Run(ctx context.Context, ui packersdk.Ui, hook packersdk.Hook,
 		&commonsteps.StepCleanupTempKeys{
 			Comm: &b.config.Comm,
 		},
-		&stepRemoveCloudInitDrive{},
-		&stepConvertToTemplate{},
-		&stepFinalizeConfig{},
-		&stepSuccess{},
 	}
+	if b.config.BeforeStartCommand != nil {
+		coreSteps = append(coreSteps, &stepFinishVerifiedVM{})
+	} else {
+		coreSteps = append(coreSteps, &stepRemoveCloudInitDrive{}, &stepConvertToTemplate{}, &stepFinalizeConfig{})
+	}
+	coreSteps = append(coreSteps, &stepSuccess{})
 	preSteps := b.preSteps
 	for idx := range b.config.ISOs {
 		if b.config.ISOs[idx].ISODownloadPVE {

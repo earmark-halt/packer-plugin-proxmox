@@ -89,6 +89,10 @@ type FlatConfig struct {
 	TaskTimeout                     *string               `mapstructure:"task_timeout" cty:"task_timeout" hcl:"task_timeout"`
 	DisablePowerRetries             *bool                 `mapstructure:"disable_power_retries" cty:"disable_power_retries" hcl:"disable_power_retries"`
 	TaskLog                         *string               `mapstructure:"task_log" cty:"task_log" hcl:"task_log"`
+	BeforeStartCommand              []string              `mapstructure:"before_start_command" cty:"before_start_command" hcl:"before_start_command"`
+	BeforeStartTimeout              *string               `mapstructure:"before_start_timeout" cty:"before_start_timeout" hcl:"before_start_timeout"`
+	ShutdownTimeout                 *string               `mapstructure:"shutdown_timeout" cty:"shutdown_timeout" hcl:"shutdown_timeout"`
+	FinalBoot                       *string               `mapstructure:"final_boot" cty:"final_boot" hcl:"final_boot"`
 	VMName                          *string               `mapstructure:"vm_name" cty:"vm_name" hcl:"vm_name"`
 	VMID                            *int                  `mapstructure:"vm_id" cty:"vm_id" hcl:"vm_id"`
 	Tags                            *string               `mapstructure:"tags" cty:"tags" hcl:"tags"`
@@ -219,6 +223,10 @@ func (*FlatConfig) HCL2Spec() map[string]hcldec.Spec {
 		"task_timeout":                        &hcldec.AttrSpec{Name: "task_timeout", Type: cty.String, Required: false},
 		"disable_power_retries":               &hcldec.AttrSpec{Name: "disable_power_retries", Type: cty.Bool, Required: false},
 		"task_log":                            &hcldec.AttrSpec{Name: "task_log", Type: cty.String, Required: false},
+		"before_start_command":                &hcldec.AttrSpec{Name: "before_start_command", Type: cty.List(cty.String), Required: false},
+		"before_start_timeout":                &hcldec.AttrSpec{Name: "before_start_timeout", Type: cty.String, Required: false},
+		"shutdown_timeout":                    &hcldec.AttrSpec{Name: "shutdown_timeout", Type: cty.String, Required: false},
+		"final_boot":                          &hcldec.AttrSpec{Name: "final_boot", Type: cty.String, Required: false},
 		"vm_name":                             &hcldec.AttrSpec{Name: "vm_name", Type: cty.String, Required: false},
 		"vm_id":                               &hcldec.AttrSpec{Name: "vm_id", Type: cty.Number, Required: false},
 		"tags":                                &hcldec.AttrSpec{Name: "tags", Type: cty.String, Required: false},
@@ -272,6 +280,7 @@ type FlatISOsConfig struct {
 	Type            *string           `mapstructure:"type" cty:"type" hcl:"type"`
 	Index           *string           `mapstructure:"index" cty:"index" hcl:"index"`
 	ISOFile         *string           `mapstructure:"iso_file" cty:"iso_file" hcl:"iso_file"`
+	FinalISOFile    *string           `mapstructure:"final_iso_file" cty:"final_iso_file" hcl:"final_iso_file"`
 	ISOStoragePool  *string           `mapstructure:"iso_storage_pool" cty:"iso_storage_pool" hcl:"iso_storage_pool"`
 	ISODownloadPVE  *bool             `mapstructure:"iso_download_pve" cty:"iso_download_pve" hcl:"iso_download_pve"`
 	Unmount         *bool             `mapstructure:"unmount" cty:"unmount" hcl:"unmount"`
@@ -302,6 +311,7 @@ func (*FlatISOsConfig) HCL2Spec() map[string]hcldec.Spec {
 		"type":                 &hcldec.AttrSpec{Name: "type", Type: cty.String, Required: false},
 		"index":                &hcldec.AttrSpec{Name: "index", Type: cty.String, Required: false},
 		"iso_file":             &hcldec.AttrSpec{Name: "iso_file", Type: cty.String, Required: false},
+		"final_iso_file":       &hcldec.AttrSpec{Name: "final_iso_file", Type: cty.String, Required: false},
 		"iso_storage_pool":     &hcldec.AttrSpec{Name: "iso_storage_pool", Type: cty.String, Required: false},
 		"iso_download_pve":     &hcldec.AttrSpec{Name: "iso_download_pve", Type: cty.Bool, Required: false},
 		"unmount":              &hcldec.AttrSpec{Name: "unmount", Type: cty.Bool, Required: false},

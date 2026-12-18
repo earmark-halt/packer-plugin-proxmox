@@ -90,6 +90,10 @@ type FlatConfig struct {
 	TaskTimeout                     *string                       `mapstructure:"task_timeout" cty:"task_timeout" hcl:"task_timeout"`
 	DisablePowerRetries             *bool                         `mapstructure:"disable_power_retries" cty:"disable_power_retries" hcl:"disable_power_retries"`
 	TaskLog                         *string                       `mapstructure:"task_log" cty:"task_log" hcl:"task_log"`
+	BeforeStartCommand              []string                      `mapstructure:"before_start_command" cty:"before_start_command" hcl:"before_start_command"`
+	BeforeStartTimeout              *string                       `mapstructure:"before_start_timeout" cty:"before_start_timeout" hcl:"before_start_timeout"`
+	ShutdownTimeout                 *string                       `mapstructure:"shutdown_timeout" cty:"shutdown_timeout" hcl:"shutdown_timeout"`
+	FinalBoot                       *string                       `mapstructure:"final_boot" cty:"final_boot" hcl:"final_boot"`
 	VMName                          *string                       `mapstructure:"vm_name" cty:"vm_name" hcl:"vm_name"`
 	VMID                            *int                          `mapstructure:"vm_id" cty:"vm_id" hcl:"vm_id"`
 	Tags                            *string                       `mapstructure:"tags" cty:"tags" hcl:"tags"`
@@ -230,6 +234,10 @@ func (*FlatConfig) HCL2Spec() map[string]hcldec.Spec {
 		"task_timeout":                        &hcldec.AttrSpec{Name: "task_timeout", Type: cty.String, Required: false},
 		"disable_power_retries":               &hcldec.AttrSpec{Name: "disable_power_retries", Type: cty.Bool, Required: false},
 		"task_log":                            &hcldec.AttrSpec{Name: "task_log", Type: cty.String, Required: false},
+		"before_start_command":                &hcldec.AttrSpec{Name: "before_start_command", Type: cty.List(cty.String), Required: false},
+		"before_start_timeout":                &hcldec.AttrSpec{Name: "before_start_timeout", Type: cty.String, Required: false},
+		"shutdown_timeout":                    &hcldec.AttrSpec{Name: "shutdown_timeout", Type: cty.String, Required: false},
+		"final_boot":                          &hcldec.AttrSpec{Name: "final_boot", Type: cty.String, Required: false},
 		"vm_name":                             &hcldec.AttrSpec{Name: "vm_name", Type: cty.String, Required: false},
 		"vm_id":                               &hcldec.AttrSpec{Name: "vm_id", Type: cty.Number, Required: false},
 		"tags":                                &hcldec.AttrSpec{Name: "tags", Type: cty.String, Required: false},

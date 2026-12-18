@@ -173,6 +173,9 @@ func (c *Config) Prepare(raws ...interface{}) ([]string, []string, error) {
 		errs = packersdk.MultiErrorAppend(errs, fmt.Errorf("iso_download_pve can only be used together with iso_url"))
 	}
 
+	if err := c.ValidateFirstBoot(&c.BootISO); err != nil {
+		errs = packersdk.MultiErrorAppend(errs, err)
+	}
 	if errs != nil && len(errs.Errors) > 0 {
 		return nil, warnings, errs
 	}

@@ -202,6 +202,19 @@ boot time.
   task IDs. Use a trusted directory. UPIDs include a node and user identity.
   Protect this log and reconcile against the server after interruptions.
 
+- `before_start_command` ([]string) - For new ISO-built VMs, run a trusted local verifier with this argument
+  vector before starting the VM. The executable path must be absolute.
+  See the first boot verification protocol for input and required output.
+  Enables single submissions and preserves the VM on errors.
+
+- `before_start_timeout` (duration string | ex: "1h5m2s") - Deadline for the verifier and both stopped VM checks. Defaults to 2m.
+
+- `shutdown_timeout` (duration string | ex: "1h5m2s") - Wait for the guest to power itself off after provisioning. Required for
+  verified builds. No shutdown or forced stop is sent on timeout.
+
+- `final_boot` (string) - Boot order for a verified, stopped VM after removing all CD-ROMs.
+  Specify one disk, for example "order=scsi0".
+
 - `vm_name` (string) - Name of the virtual machine during creation. If not
   given, a random uuid will be used.
 
@@ -752,6 +765,10 @@ In HCL2:
   proxmox datastore path, for example
   `local:iso/Fedora-Server-dvd-x86_64-29-1.2.iso`.
   Either `iso_file` OR `iso_url` must be specifed.
+
+- `final_iso_file` (string) - For verified installations, the expected replacement ISO at this slot
+  after provisioning. The provisioner is responsible for the media change.
+  Omit to require the original medium throughout the build.
 
 - `iso_storage_pool` (string) - Proxmox storage pool onto which to upload
   the ISO file.

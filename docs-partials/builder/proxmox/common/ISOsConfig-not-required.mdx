@@ -19,6 +19,10 @@
   `local:iso/Fedora-Server-dvd-x86_64-29-1.2.iso`.
   Either `iso_file` OR `iso_url` must be specifed.
 
+- `final_iso_file` (string) - For verified installations, the expected replacement ISO at this slot
+  after provisioning. The provisioner is responsible for the media change.
+  Omit to require the original medium throughout the build.
+
 - `iso_storage_pool` (string) - Proxmox storage pool onto which to upload
   the ISO file.
 

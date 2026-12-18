@@ -132,6 +132,9 @@ func (c *Config) Prepare(raws ...interface{}) ([]string, []string, error) {
 		errs = packersdk.MultiErrorAppend(errs, fmt.Errorf("%d ipconfig blocks given, but only %d network interfaces defined", len(c.Ipconfigs), len(c.NICs)))
 	}
 
+	if err := c.ValidateFirstBoot(nil); err != nil {
+		errs = packersdk.MultiErrorAppend(errs, err)
+	}
 	if errs != nil && len(errs.Errors) > 0 {
 		return nil, warnings, errs
 	}

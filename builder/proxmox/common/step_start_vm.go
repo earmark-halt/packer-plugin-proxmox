@@ -172,6 +172,10 @@ func (s *stepCreateVM) Run(ctx context.Context, state multistep.StateBag) multis
 		config.Memory.MinimumCapacityMiB = (*proxmox.QemuMemoryBalloonCapacity)(&c.BalloonMinimum)
 	}
 
+	if c.BeforeStartCommand != nil && c.PackerForce {
+		state.Put("error", fmt.Errorf("verified builds cannot replace an existing VM"))
+		return multistep.ActionHalt
+	}
 	if c.PackerForce {
 		ui.Say("Force set, checking for existing artifact on PVE cluster")
 		vmRef, err := getExistingTemplate(c, client)
@@ -232,7 +236,17 @@ func (s *stepCreateVM) Run(ctx context.Context, state multistep.StateBag) multis
 			vmRef.SetPool(c.Pool)
 		}
 
-		err := s.vmCreator.Create(vmRef, config, state)
+		if err := ctx.Err(); err != nil {
+			state.Put("error", err)
+			return multistep.ActionHalt
+		}
+		var err error
+		if v, ok := state.Get("verifiedVM").(*verifiedVM); ok {
+			vmRef.SetVmType("qemu")
+			err = v.create(ctx, config)
+		} else {
+			err = s.vmCreator.Create(vmRef, config, state)
+		}
 		if err == nil {
 			break
 		}
@@ -293,7 +307,12 @@ func (*stepStartVM) Run(ctx context.Context, state multistep.StateBag) multistep
 		state.Put("error", err)
 		return multistep.ActionHalt
 	}
-	_, err := powerAction(state, vmRef, "start", client.StartVm)
+	var err error
+	if v, ok := state.Get("verifiedVM").(*verifiedVM); ok {
+		err = v.start(ctx)
+	} else {
+		_, err = powerAction(state, vmRef, "start", client.StartVm)
+	}
 	if err != nil {
 		err := fmt.Errorf("Error starting VM: %s", err)
 		state.Put("error", err)
@@ -854,6 +873,10 @@ type startedVMCleaner interface {
 var _ startedVMCleaner = &proxmox.Client{}
 
 func (s *stepCreateVM) Cleanup(state multistep.StateBag) {
+	if _, ok := state.GetOk("verifiedVM"); ok {
+		// A lost response is not permission to stop or remove a VM.
+		return
+	}
 	vmRefUntyped, ok := state.GetOk("vmRef")
 	// If not ok, we probably errored out before creating the VM
 	if !ok {
