@@ -10,6 +10,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -51,5 +52,15 @@ func TestClientPrivateCA(t *testing.T) {
 	c.TLSCAFile = ""
 	if get() == nil {
 		t.Fatal("client changed process-wide trust")
+	}
+}
+
+func TestConflictingTLSSettings(t *testing.T) {
+	raw := mandatoryConfig(t)
+	raw["tls_ca_file"] = "example.pem"
+	raw["insecure_skip_tls_verify"] = true
+	var c Config
+	if _, _, err := c.Prepare(&c, raw); err == nil || !strings.Contains(err.Error(), "tls_ca_file") {
+		t.Fatalf("expected mutually exclusive TLS settings, got %v", err)
 	}
 }
