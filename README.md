@@ -103,6 +103,11 @@ To build the four binaries from the tagged source with Go 1.25.11, run the follo
 git verify-tag v0.2.0
 git checkout --detach v0.2.0
 bash scripts/build-fork.sh dist
+python3 scripts/package-fork.py dist local-assets
 ```
+
+The packaging script needs Python 3.10 or newer and a new destination directory. It reads the modules linked into each binary, follows Go module replacements and compares their checksums with `go.sum`. Each `.cdx.json` file is a CycloneDX 1.6 inventory of the embedded modules and standard library for one target. The build record binds the source revision to the four extracted binary hashes. Compare those hashes when rebuilding. ZIP compression can depend on the local zlib version.
+
+The signed SHA-256 list covers the archives, inventories and build record. Verify its detached signature before checking the files. With the full distribution in one directory, use `sha256sum -c packer-plugin-proxmox_v0.2.0_SHA256SUMS` on Linux or `shasum -a 256 -c packer-plugin-proxmox_v0.2.0_SHA256SUMS` on macOS. A local build emits an unsigned list.
 
 See the [ISO](.web-docs/components/builder/iso/README.md) and [Clone](.web-docs/components/builder/clone/README.md) builder references, [upstream contributing guide](.github/CONTRIBUTING.md) and [MPL 2.0 license](LICENSE).
