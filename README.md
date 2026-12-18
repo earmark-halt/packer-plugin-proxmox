@@ -54,6 +54,10 @@ The [verified ISO example](examples/verified.pkr.hcl) shows a fixed guest ID, ex
 
 The optional `tls_ca_file` scopes a trusted PEM bundle to the client. A unique `task_log` can also capture task identifiers for standard builds. Without `before_start_command`, normal VM lifecycle and cleanup behavior still apply.
 
+### Cloning without a communicator
+
+With `communicator = "none"` the Clone builder skips temporary SSH key generation. An explicit `ssh_private_key_file` still supplies its public key for cloud-init. With SSH enabled, debug mode requires a free key file path and only removes the file it created.
+
 ## Features retained from 0.1.0
 
 | Behavior | Usage | Upstream review |

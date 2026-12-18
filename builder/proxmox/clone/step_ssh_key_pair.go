@@ -18,8 +18,9 @@ import (
 // StepSshKeyPair executes the business logic for setting the SSH key pair in
 // the specified communicator.Config.
 type StepSshKeyPair struct {
-	Debug        bool
-	DebugKeyPath string
+	Debug         bool
+	DebugKeyPath  string
+	wroteDebugKey bool
 }
 
 func (s *StepSshKeyPair) Run(ctx context.Context, state multistep.StateBag) multistep.StepAction {
@@ -60,6 +61,11 @@ func (s *StepSshKeyPair) Run(ctx context.Context, state multistep.StateBag) mult
 		return multistep.ActionContinue
 	}
 
+	// An explicit key can seed cloud-init even when Packer never connects.
+	if c.Comm.Type == "none" {
+		return multistep.ActionContinue
+	}
+
 	ui.Say("Creating ephemeral key pair for SSH communicator...")
 
 	kp, err := ssh.NewKeyPair(ssh.CreateKeyPairConfig{
@@ -82,11 +88,12 @@ func (s *StepSshKeyPair) Run(ctx context.Context, state multistep.StateBag) mult
 	// directory.
 	if s.Debug {
 		ui.Message(fmt.Sprintf("Saving communicator private key for debug purposes: %s", s.DebugKeyPath))
-		f, err := os.OpenFile(s.DebugKeyPath, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0600)
+		f, err := os.OpenFile(s.DebugKeyPath, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
 		if err != nil {
 			state.Put("error", fmt.Errorf("Error saving debug key: %s", err))
 			return multistep.ActionHalt
 		}
+		s.wroteDebugKey = true
 		defer f.Close()
 
 		// Write the key out
@@ -100,7 +107,7 @@ func (s *StepSshKeyPair) Run(ctx context.Context, state multistep.StateBag) mult
 }
 
 func (s *StepSshKeyPair) Cleanup(state multistep.StateBag) {
-	if s.Debug {
+	if s.wroteDebugKey {
 		if err := os.Remove(s.DebugKeyPath); err != nil {
 			ui := state.Get("ui").(packersdk.Ui)
 			ui.Error(fmt.Sprintf(
