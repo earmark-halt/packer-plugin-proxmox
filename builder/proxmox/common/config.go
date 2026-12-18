@@ -59,6 +59,9 @@ type Config struct {
 	proxmoxURL    *url.URL
 	// Skip validating the certificate.
 	SkipCertValidation bool `mapstructure:"insecure_skip_tls_verify"`
+	// PEM trust bundle for this Proxmox connection. Replaces the system root
+	// set for this client only. Server name verification remains enabled.
+	TLSCAFile string `mapstructure:"tls_ca_file"`
 	// Username when authenticating to Proxmox, including
 	// the realm. For example `user@pve` to use the local Proxmox realm. When using
 	// token authentication, the username must include the token id after an exclamation
@@ -688,8 +691,6 @@ func (c *Config) Prepare(upper interface{}, raws ...interface{}) ([]string, []st
 		c.Agent = config.TriTrue
 	}
 
-	packersdk.LogSecretFilter.Set(c.Password)
-
 	// Defaults
 	if c.ProxmoxURLRaw == "" {
 		c.ProxmoxURLRaw = os.Getenv("PROXMOX_URL")
@@ -703,6 +704,7 @@ func (c *Config) Prepare(upper interface{}, raws ...interface{}) ([]string, []st
 	if c.Token == "" {
 		c.Token = os.Getenv("PROXMOX_TOKEN")
 	}
+	packersdk.LogSecretFilter.Set(c.Password, c.Token)
 	if c.TaskTimeout == 0 {
 		c.TaskTimeout = 60 * time.Second
 	} else if c.TaskTimeout < time.Second {
@@ -720,6 +722,9 @@ func (c *Config) Prepare(upper interface{}, raws ...interface{}) ([]string, []st
 		c.BootKeyInterval = 5 * time.Millisecond
 	}
 
+	if c.TLSCAFile != "" && c.SkipCertValidation {
+		errs = packersdk.MultiErrorAppend(errs, errors.New("tls_ca_file conflicts with insecure_skip_tls_verify"))
+	}
 	// Technically Proxmox VMIDs are unsigned 32bit integers, but are limited to
 	// the range 100-999999999. Source:
 	// https://pve-devel.pve.proxmox.narkive.com/Pa6mH1OP/avoiding-vmid-reuse#post8
