@@ -44,7 +44,7 @@ efi_config {
 }
 ```
 
-`import_from` accepts a storage volume ID or an absolute path on the target node. Use a simple path without whitespace, property delimiters or traversal components. Check that your PVE version, storage and principal allow that source. Absolute paths may require privileges unavailable to a token. The builder requests a new disk once, at creation. It never reapplies the source during finalization. Clone builds reject both new EFI options. Replace or verify firmware separately when cloning a guest.
+`import_from` accepts a storage volume ID or an absolute path on the target node. Use a raw destination for imports. Key pre-enrollment on imports requires `4m`. Use a simple path without whitespace, property delimiters or traversal components. Check that your PVE version, storage and principal allow that source. Absolute paths may require privileges unavailable to a token. The builder requests a new disk once, at creation. It never reapplies the source during finalization. Clone builds reject both new EFI options. Replace or verify firmware separately when cloning a guest.
 
 `ms_cert` records the Proxmox certificate generation. It requires `efi_type = "4m"` and `pre_enrolled_keys = true`. Use `2023k` only if the corresponding Microsoft KEK, Windows UEFI CA and Microsoft UEFI CA are present. Older labels `2011`, `2023` and `2023w` are accepted for compatibility. Neither marker proves the contents of a store or the guest's Secure Boot state. Verify the actual disk before use and confirm enforcement inside the guest.
 
@@ -81,6 +81,7 @@ To repeat the offline checks with the isolated plugin directory above, use Pytho
 ```sh
 python3 verification/serials.py
 python3 verification/slots.py
+python3 verification/efi.py
 python3 verification/first_boot.py
 go mod verify
 go vet ./...
