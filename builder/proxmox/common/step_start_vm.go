@@ -808,6 +808,8 @@ func generateProxmoxEfi(efi efiConfig) proxmox.QemuDevice {
 	setDeviceParamIfDefined(dev, "storage", efi.EFIStoragePool)
 	setDeviceParamIfDefined(dev, "efitype", efi.EFIType)
 	setDeviceParamIfDefined(dev, "format", efi.EFIFormat)
+	setDeviceParamIfDefined(dev, "import-from", efi.ImportFrom)
+	setDeviceParamIfDefined(dev, "ms-cert", efi.MSCert)
 	// efi.PreEnrolledKeys can be false, but we only want to set pre-enrolled-keys=0
 	// when other EFI options are set.
 	if len(dev) > 0 {

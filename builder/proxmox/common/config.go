@@ -462,6 +462,15 @@ type diskConfig struct {
 //
 // ```
 type efiConfig struct {
+	// Initialize a new EFI disk from a trusted storage volume ID or absolute
+	// path on the target node. Requires the ISO builder, OVMF and a raw
+	// destination. Match efi_type and pre_enrolled_keys to the prepared
+	// variable store. Packer does not upload, verify or enroll the keys.
+	ImportFrom string `mapstructure:"import_from"`
+	// Informational Proxmox certificate marker for a new 4m EFI disk with
+	// pre_enrolled_keys enabled. Accepts 2011, 2023, 2023w or 2023k. Select
+	// only a marker that describes the actual contents of the store.
+	MSCert string `mapstructure:"ms_cert"`
 	// Name of the Proxmox storage pool to store the EFI disk on.
 	EFIStoragePool string `mapstructure:"efi_storage_pool"`
 	// The format of the file backing the disk. Can be
@@ -994,6 +1003,17 @@ func (c *Config) Prepare(upper interface{}, raws ...interface{}) ([]string, []st
 	} else {
 		if c.EFIConfig.EFIType != "" || c.EFIConfig.PreEnrolledKeys {
 			errs = packersdk.MultiErrorAppend(errs, errors.New("efi_storage_pool not set for efi_config"))
+		}
+	}
+	if c.EFIConfig.ImportFrom != "" || c.EFIConfig.MSCert != "" {
+		if c.BIOS != "ovmf" {
+			errs = packersdk.MultiErrorAppend(errs, errors.New("efi_config.import_from and ms_cert require ovmf BIOS"))
+		}
+		if c.EFIConfig.ImportFrom != "" && c.EFIConfig.EFIFormat == "" {
+			c.EFIConfig.EFIFormat = "raw"
+		}
+		if err := proxmox.ValidateNewEfiDisk(generateProxmoxEfi(c.EFIConfig)); err != nil {
+			errs = packersdk.MultiErrorAppend(errs, fmt.Errorf("efi_config: %w", err))
 		}
 	}
 	if c.TPMConfig != (tpmConfig{}) {

@@ -334,3 +334,27 @@ func TestBootISOSlot(t *testing.T) {
 		})
 	}
 }
+
+func TestPrepareEFIImport(t *testing.T) {
+	for _, tc := range []struct {
+		name, bios, pool, source string
+		ok                       bool
+	}{
+		{"valid", "ovmf", "local-lvm", "local:import/vars.raw", true},
+		{"missing storage", "ovmf", "", "local:import/vars.raw", false},
+		{"wrong BIOS", "seabios", "local-lvm", "local:import/vars.raw", false},
+		{"invalid source", "ovmf", "local-lvm", "local:import/vars.raw,format=raw", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			_, _, err := new(Builder).Prepare(map[string]interface{}{
+				"proxmox_url": "https://example.invalid/api2/json", "username": "sample@pve", "password": "sample",
+				"node": "sample", "communicator": "none", "bios": tc.bios,
+				"boot_iso":   map[string]interface{}{"iso_file": "local:iso/boot.iso"},
+				"efi_config": map[string]interface{}{"efi_storage_pool": tc.pool, "import_from": tc.source},
+			})
+			if (err == nil) != tc.ok || (err != nil && !strings.Contains(err.Error(), "efi_")) {
+				t.Fatalf("unexpected validation result: %v", err)
+			}
+		})
+	}
+}

@@ -870,6 +870,15 @@ Usage example (JSON):
 
 <!-- Code generated from the comments of the efiConfig struct in builder/proxmox/common/config.go; DO NOT EDIT MANUALLY -->
 
+- `import_from` (string) - Initialize a new EFI disk from a trusted storage volume ID or absolute
+  path on the target node. Requires the ISO builder, OVMF and a raw
+  destination. Match efi_type and pre_enrolled_keys to the prepared
+  variable store. Packer does not upload, verify or enroll the keys.
+
+- `ms_cert` (string) - Informational Proxmox certificate marker for a new 4m EFI disk with
+  pre_enrolled_keys enabled. Accepts 2011, 2023, 2023w or 2023k. Select
+  only a marker that describes the actual contents of the store.
+
 - `efi_storage_pool` (string) - Name of the Proxmox storage pool to store the EFI disk on.
 
 - `efi_format` (string) - The format of the file backing the disk. Can be

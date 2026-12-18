@@ -6,6 +6,7 @@ package proxmox
 import (
 	"context"
 	"fmt"
+	"strings"
 	"testing"
 
 	"github.com/Telmate/proxmox-api-go/proxmox"
@@ -1574,5 +1575,17 @@ func TestDebugPauseBeforeBoot(t *testing.T) {
 			runner.Run(ctx, state)
 			assert.Equal(t, tc.wantStart, started)
 		})
+	}
+}
+
+func TestNewEFIDiskParams(t *testing.T) {
+	params := map[string]interface{}{}
+	d := efiConfig{EFIStoragePool: "pool", EFIFormat: "raw", EFIType: "4m", ImportFrom: "data:import/v.fd", PreEnrolledKeys: true, MSCert: "2023k"}
+	proxmox.ConfigQemu{EFIDisk: generateProxmoxEfi(d)}.CreateQemuEfiParams(params)
+	val := params["efidisk0"].(string)
+	for _, s := range []string{"pool:0", ",import-from=data:import/v.fd", ",pre-enrolled-keys=1", ",ms-cert=2023k", ",efitype=4m", ",format=raw"} {
+		if !strings.Contains(val, s) {
+			t.Fatalf("missing %s in %s", s, val)
+		}
 	}
 }
