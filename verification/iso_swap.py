@@ -29,7 +29,7 @@ def observe(case, folder, endpoint):
         sys.exit(2)
     tls = ssl.create_default_context(cafile=str(folder.parent / "ca.pem"))
     tls.minimum_version = ssl.TLSVersion.TLSv1_3
-    with urlopen(endpoint, context=tls, timeout=3) as response:
+    with urlopen(endpoint, context=tls, timeout=8) as response:
         view = json.load(response)["data"]
     if not view["audit"] or view["active"]:
         sys.exit(3)

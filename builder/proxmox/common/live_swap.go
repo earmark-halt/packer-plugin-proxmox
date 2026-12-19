@@ -255,7 +255,7 @@ func (v *verifiedVM) checkInstaller(ctx context.Context) error {
 		return err
 	}
 	if off {
-		return errors.New("installer stopped")
+		return errInstallerStopped
 	}
 	return nil
 }
@@ -397,6 +397,20 @@ func (v *verifiedVM) liveView(ctx context.Context, replaced, allowBoot bool) (ma
 	if err := v.checkInstaller(ctx); err != nil {
 		return nil, false, err
 	}
+	current, boot, err := v.swapView(ctx, replaced, allowBoot)
+	if err != nil {
+		return nil, false, err
+	}
+	if err = v.checkHistory(ctx, true); err != nil {
+		return nil, false, err
+	}
+	if err = v.checkInstaller(ctx); err != nil {
+		return current, boot, err
+	}
+	return current, boot, ctx.Err()
+}
+
+func (v *verifiedVM) swapView(ctx context.Context, replaced, allowBoot bool) (map[string]any, bool, error) {
 	var current, future map[string]any
 	var rows []pendingProperty
 	if err := v.api.ReadData(ctx, v.base()+"/config?current=1", &current); err != nil {
@@ -425,12 +439,6 @@ func (v *verifiedVM) liveView(ctx context.Context, replaced, allowBoot bool) (ma
 	}
 	boot, err := v.pendingBoot(current, future, rows, allowBoot)
 	if err != nil {
-		return nil, false, err
-	}
-	if err = v.checkHistory(ctx, true); err != nil {
-		return nil, false, err
-	}
-	if err = v.checkInstaller(ctx); err != nil {
 		return nil, false, err
 	}
 	return current, boot, ctx.Err()
@@ -466,7 +474,7 @@ func (v *verifiedVM) replaceISO(ctx context.Context) error {
 	if err = v.updateLive(ctx, map[string]any{"digest": before["digest"], "boot": v.c.Boot, s.slot: s.next + ",media=cdrom"}); err != nil {
 		return err
 	}
-	after, boot, err := v.liveView(ctx, true, true)
+	after, boot, err := v.postSwapView(ctx, true, before)
 	if err != nil {
 		return err
 	}
@@ -481,7 +489,7 @@ func (v *verifiedVM) replaceISO(ctx context.Context) error {
 		if err = v.updateLive(ctx, map[string]any{"digest": stable["digest"], "revert": "boot"}); err != nil {
 			return err
 		}
-		after, _, err = v.liveView(ctx, true, false)
+		after, _, err = v.postSwapView(ctx, false, stable)
 		if err != nil {
 			return err
 		}

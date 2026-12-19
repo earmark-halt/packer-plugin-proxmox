@@ -93,9 +93,13 @@ func (c *CleanupConfig) policy() (*Config, error) {
 		if c.RecoveredCreate == "" || !cleanupHash.MatchString(c.EvidenceHash) || c.EvidenceHash == c.Hash {
 			return nil, errors.New("recovered_create requires an independently pinned creation ID and evidence hash")
 		}
+	case "installer_stopped":
+		if c.RecoveredCreate != "" || !cleanupHash.MatchString(c.EvidenceHash) || c.EvidenceHash == c.Hash {
+			return nil, errors.New("installer_stopped requires pinned stop evidence and original task IDs")
+		}
 	case "success", "failed_before_start", "finalization_denied":
 		if c.RecoveredCreate != "" || c.EvidenceHash != "" {
-			return nil, errors.New("recovery evidence only applies to recovered_create")
+			return nil, errors.New("unexpected recovery evidence for cleanup outcome")
 		}
 	default:
 		return nil, errors.New("unsupported cleanup_outcome")
@@ -112,6 +116,7 @@ type cleanupPlan struct {
 	build   string
 	ids     []string
 	receipt string
+	stop    *stopReceipt
 }
 
 func (c *CleanupConfig) plan(policy *Config) (*cleanupPlan, error) {
@@ -132,16 +137,19 @@ func (c *CleanupConfig) plan(policy *Config) (*cleanupPlan, error) {
 			return nil, errors.New("unexpected recovered creation identity")
 		}
 	}
-	if c.Outcome == "finalization_denied" {
+	if c.Outcome == "finalization_denied" || c.Outcome == "installer_stopped" {
 		switch len(lines) {
 		case 6:
+			if c.Outcome == "installer_stopped" {
+				return nil, errors.New("missing swap")
+			}
 			stages = []string{"", ""}
 		case 9:
 			stages = []string{"", "", "swap"}
 		case 12:
 			stages = []string{"", "", "swap", "revert"}
 		default:
-			return nil, errors.New("expected an explicitly denied final update")
+			return nil, errors.New("unexpected interrupted build journal")
 		}
 	}
 	if c.Outcome == "success" {
@@ -209,6 +217,11 @@ func (c *CleanupConfig) plan(policy *Config) (*cleanupPlan, error) {
 	}
 	if c.Outcome == "finalization_denied" {
 		if err := c.checkDenial(p); err != nil {
+			return nil, err
+		}
+	}
+	if c.Outcome == "installer_stopped" {
+		if err := c.checkStop(p); err != nil {
 			return nil, err
 		}
 	}
@@ -322,6 +335,11 @@ func (c *CleanupConfig) destroy(ctx context.Context, v *verifiedVM, p *cleanupPl
 			return err
 		}
 	}
+	if c.Outcome == "installer_stopped" {
+		if err := c.decision(ctx, p, "confirm_stop", ""); err != nil {
+			return err
+		}
+	}
 	receipt, err := p.reserve()
 	if err != nil {
 		return err
@@ -375,7 +393,9 @@ func (c *CleanupConfig) decision(ctx context.Context, p *cleanupPlan, phase, id 
 		// The observer must supply both pins independently, before authorization.
 		delete(request, "create_upid")
 		reply = "recovered " + challenge + " " + c.EvidenceHash + " " + p.ids[0] + "\n"
-	} else if c.Outcome == "recovered_create" {
+	} else if phase == "confirm_stop" {
+		reply = "stopped " + challenge + " " + c.EvidenceHash + " " + strings.Join(p.ids, " ") + "\n"
+	} else if c.Outcome == "recovered_create" || c.Outcome == "installer_stopped" {
 		request["recovery_evidence_sha256"] = c.EvidenceHash
 	}
 	if phase == "absent" {
@@ -427,6 +447,12 @@ func (c *CleanupConfig) inspect(ctx context.Context, v *verifiedVM, p *cleanupPl
 	if current["name"] != c.Name || current["vmgenid"] != c.Generation || current["digest"] != c.Digest || strings.TrimSuffix(description, "\n") != v.marker() {
 		return nil, errors.New("unexpected cleanup owner or configuration")
 	}
+	if p.stop != nil {
+		hash, err := configHash(current)
+		if err != nil || hash != p.stop.ConfigHash {
+			return nil, errors.New("stopped configuration changed")
+		}
+	}
 	if err := c.checkVolumes(current); err != nil {
 		return nil, err
 	}
@@ -435,7 +461,7 @@ func (c *CleanupConfig) inspect(ctx context.Context, v *verifiedVM, p *cleanupPl
 	if err := v.api.ReadData(ctx, path+"all", &tasks); err != nil {
 		return nil, err
 	}
-	if (c.Outcome == "recovered_create" || c.Outcome == "finalization_denied") && len(tasks) != len(p.ids) {
+	if (c.Outcome == "recovered_create" || c.Outcome == "finalization_denied" || p.stop != nil) && len(tasks) != len(p.ids) {
 		return nil, errors.New("ambiguous task history for interrupted build")
 	}
 	if err := v.checkRecordedTasks(ctx, tasks, p.ids); err != nil {

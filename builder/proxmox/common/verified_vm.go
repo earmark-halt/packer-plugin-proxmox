@@ -42,7 +42,7 @@ func (v *verifiedVM) create(ctx context.Context, model proxmox.ConfigQemu) error
 		return errors.New("expected one new VM with an explicit ID")
 	}
 	v.createAttempted = true
-	if v.c.BeforeFinalizeCommand != nil {
+	if v.c.BeforeFinalizeCommand != nil || v.c.ISOSwapCommand != nil {
 		v.log.mirror = new(bytes.Buffer)
 	}
 	if v.c.ISOSwapCommand != nil {

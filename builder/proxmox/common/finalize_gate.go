@@ -36,7 +36,7 @@ type denial struct {
 
 const denialSuffix = ".finalization-denied"
 
-func (d denial) save(path string) error {
+func saveDecision(path string, d any) error {
 	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
 	if err != nil {
 		return err
@@ -133,7 +133,7 @@ func (v *verifiedVM) authorizeFinish(ctx context.Context, before map[string]any)
 		return errors.New("VM or task journal changed during finalization check")
 	}
 	if decision == "deny "+challenge+"\n" {
-		if err := d.save(c.TaskLog + denialSuffix); err != nil {
+		if err := saveDecision(c.TaskLog+denialSuffix, d); err != nil {
 			return fmt.Errorf("cannot persist finalization refusal: %w", err)
 		}
 		return errors.New("finalization explicitly denied before submission")

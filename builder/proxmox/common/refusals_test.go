@@ -60,13 +60,13 @@ func TestDenialExclusiveAndBound(t *testing.T) {
 	p := &cleanupPlan{build: "build", ids: []string{"create", "start"}}
 	d := denial{Version: 1, Build: p.build, Node: c.Node, VMID: c.ID, Generation: c.Generation, Digest: c.Digest, JournalHash: c.Hash, Create: p.ids[0], Start: p.ids[1]}
 	path := c.Journal + denialSuffix
-	if err := d.save(path); err != nil {
+	if err := saveDecision(path, d); err != nil {
 		t.Fatal(err)
 	}
 	if err := c.checkDenial(p); err != nil {
 		t.Fatal(err)
 	}
-	if err := d.save(path); err == nil {
+	if err := saveDecision(path, d); err == nil {
 		t.Fatal("overwrote refusal")
 	}
 	for _, field := range []*string{&c.Generation, &c.Hash, &c.Digest, &c.Node, &p.build, &p.ids[0], &p.ids[1]} {
