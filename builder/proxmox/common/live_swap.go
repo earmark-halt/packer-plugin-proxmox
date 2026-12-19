@@ -204,8 +204,15 @@ func (v *verifiedVM) checkSwapTasks(ctx context.Context, tasks []historyTask) er
 	if v.finalID != "" {
 		ids = append(ids, v.finalID)
 	}
+	if err := v.checkRecordedTasks(ctx, tasks, ids); err != nil {
+		return err
+	}
+	return v.auditVisibility(ctx, ids)
+}
+
+func (v *verifiedVM) checkRecordedTasks(ctx context.Context, tasks []historyTask, ids []string) error {
 	if len(tasks) < len(ids) {
-		return errors.New("incomplete ISO task history")
+		return errors.New("incomplete task history")
 	}
 	seen := map[string]bool{}
 	for i, id := range ids {
@@ -221,7 +228,7 @@ func (v *verifiedVM) checkSwapTasks(ctx context.Context, tasks []historyTask) er
 			user += "!" + row.TokenID
 		}
 		if user != v.c.Username || seen[id] || row.UPID != id || row.Type != op || row.Status != "OK" {
-			return errors.New("unexpected ISO task history")
+			return errors.New("unexpected task history")
 		}
 		seen[id] = true
 		st, err := v.c.readTask(ctx, v.api, id, op)
@@ -229,10 +236,10 @@ func (v *verifiedVM) checkSwapTasks(ctx context.Context, tasks []historyTask) er
 			return err
 		}
 		if st.Status != "stopped" || st.Exit != "OK" {
-			return errors.New("unconfirmed ISO task")
+			return errors.New("unconfirmed task")
 		}
 	}
-	return v.auditVisibility(ctx, ids)
+	return nil
 }
 
 // Bound the process lifetime by the actual start request, with rounding

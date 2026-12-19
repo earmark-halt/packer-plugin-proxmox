@@ -179,6 +179,7 @@ func (b *Builder) Run(ctx context.Context, ui packersdk.Ui, hook packersdk.Hook,
 	}
 
 	artifact := &Artifact{
+		verified:      b.config.BeforeStartCommand != nil,
 		builderID:     b.id,
 		artifactID:    artifactID,
 		artifactType:  artifactType,

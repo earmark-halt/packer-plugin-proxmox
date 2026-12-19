@@ -157,7 +157,7 @@ func (l *taskLog) submit(ctx context.Context, c *Config, api taskAPI, op, path s
 	id, err := api.SubmitTask(ctx, path, params)
 	unknown := func(reason error) (string, error) {
 		writeErr := l.record(c.Node, c.VMID, op, stage, "unknown", "")
-		return "", fmt.Errorf("%s outcome unknown, reconcile before retrying: %w", op, errors.Join(reason, writeErr))
+		return "", fmt.Errorf("%s outcome unknown, reconcile manually: %w", op, errors.Join(reason, writeErr))
 	}
 	if err != nil {
 		return unknown(err)

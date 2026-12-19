@@ -47,6 +47,8 @@ After provisioning the builder waits for guest shutdown without issuing power re
 
 ## Failure handling
 
+Since v0.2.3, verified artifacts reject implicit destruction. After the original process exits, [explicit cleanup](cleanup.md) requires independent authorization and a known successful build or confirmed refusal before first start. Preserve the original journal.
+
 Run with `packer build -on-error=abort`. On this path, even with the default cleanup mode, the plugin leaves the VM for reconciliation. User-defined cleanup provisioners can still have side effects. Handle the journal as confidential data. An original UPID contains the node and user.
 
 | Journal phase | Meaning |

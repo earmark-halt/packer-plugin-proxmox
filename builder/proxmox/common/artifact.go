@@ -4,6 +4,7 @@
 package proxmox
 
 import (
+	"errors"
 	"fmt"
 	"log"
 	"strconv"
@@ -14,6 +15,7 @@ import (
 
 type Artifact struct {
 	builderID     string
+	verified      bool
 	artifactID    int
 	artifactType  string
 	proxmoxClient *proxmox.Client
@@ -47,6 +49,9 @@ func (a *Artifact) State(name string) interface{} {
 }
 
 func (a *Artifact) Destroy() error {
+	if a.verified {
+		return errors.New("verified artifacts require an explicit proxmox-cleanup build")
+	}
 	log.Printf("Destroying %s: %d", a.artifactType, a.artifactID)
 	_, err := a.proxmoxClient.DeleteVm(proxmox.NewVmRef(a.artifactID))
 	return err

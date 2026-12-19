@@ -38,7 +38,7 @@ func (c *Config) validateAPITLS() error {
 	return nil
 }
 
-func newProxmoxClient(config Config) (*proxmox.Client, error) {
+func apiTLS(config Config) (*tls.Config, error) {
 	tlsConfig := &tls.Config{
 		InsecureSkipVerify: config.SkipCertValidation,
 	}
@@ -69,6 +69,15 @@ func newProxmoxClient(config Config) (*proxmox.Client, error) {
 			return nil, fmt.Errorf("no trusted certificates in tls_ca_file")
 		}
 		tlsConfig.RootCAs = roots
+	}
+
+	return tlsConfig, nil
+}
+
+func newProxmoxClient(config Config) (*proxmox.Client, error) {
+	tlsConfig, err := apiTLS(config)
+	if err != nil {
+		return nil, err
 	}
 
 	// Create an HTTP client that respects standard proxy environment variables
