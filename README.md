@@ -1,6 +1,6 @@
 # Packer plugin for Proxmox VE · community fork
 
-Version 0.2.0 combines the ISO and Clone builders of [v0.1.0](https://github.com/earmark-halt/packer-plugin-proxmox/releases/tag/v0.1.0) with support for prepared EFI variable stores, private task logs and an optional [first-boot check](verification/first-boot.md). Templates can keep their existing builder names and settings. The fork has its own release numbering and plugin source.
+Version 0.2.1 adds optional API TLS controls and media regression tests. It combines the ISO and Clone builders of [v0.1.0](https://github.com/earmark-halt/packer-plugin-proxmox/releases/tag/v0.1.0) with support for prepared EFI variable stores, private task logs and an optional [first-boot check](verification/first-boot.md). Templates can keep their existing builder names and settings. The fork has its own release numbering and plugin source.
 
 ## Install with Packer
 
@@ -11,7 +11,7 @@ packer {
   required_plugins {
     proxmox = {
       source  = "github.com/earmark-halt/proxmox"
-      version = "= 0.2.0"
+      version = "= 0.2.1"
     }
   }
 }
@@ -28,7 +28,22 @@ packer validate examples/validation.pkr.hcl
 
 The [validation example](examples/validation.pkr.hcl) uses a reserved hostname and placeholder credentials. It is only for validation. A real installation needs an accessible ISO, trusted TLS configuration, credentials supplied at runtime, and a provisioner or communicator that waits for the guest to finish. With `communicator = "none"`, arrange that wait explicitly.
 
-## New in 0.2.0
+## Optional API TLS policy in 0.2.1
+
+For ISO and Clone builds, set either option in the source block. These settings require version 0.2.1 or later.
+
+```hcl
+tls_min_version       = "1.3"
+tls_curve_preferences = ["X25519MLKEM768"]
+```
+
+The minimum alone permits classical TLS 1.3 key exchange. The group setting independently enforces a TLS 1.3 minimum and checks the negotiated group. The only accepted list is the single hybrid group shown above. Empty lists, mixed lists and unknown values fail validation. Omit both settings to retain the existing Go defaults.
+
+Either setting requires HTTPS with certificate and hostname verification, disables redirects and works with `tls_ca_file`. The policy covers the plugin's API client, including password login, uploads and task polling. An external first-boot verifier, a provisioner or a separate download client needs its own transport policy.
+
+With a local plugin installation and Python linked to OpenSSL 3.5 or later, run `python3 verification/first_boot.py --tls`. The loopback fixture checks successful builds, refused handshakes, invalid settings and first-boot refusals. It counts HTTP requests without printing credentials.
+
+## Features introduced in 0.2.0
 
 ### Prepared EFI variable stores
 
@@ -97,21 +112,21 @@ go test -race ./...
 Verify the Git tag and detached checksum signature with OpenPGP fingerprint `DEFE302C69677F75B37FB86FA04061B8280B342F`. Verify the fingerprint independently before trusting the key. Download the ZIP for your platform and the two checksum files from the distribution. For example, with the public key in your keyring and the Linux amd64 archive in the current directory, run the commands below and check for a matching signature and an OK checksum.
 
 ```sh
-gpg --verify packer-plugin-proxmox_v0.2.0_SHA256SUMS.sig packer-plugin-proxmox_v0.2.0_SHA256SUMS
-grep 'linux_amd64.zip$' packer-plugin-proxmox_v0.2.0_SHA256SUMS | sha256sum -c -
+gpg --verify packer-plugin-proxmox_v0.2.1_SHA256SUMS.sig packer-plugin-proxmox_v0.2.1_SHA256SUMS
+grep 'linux_amd64.zip$' packer-plugin-proxmox_v0.2.1_SHA256SUMS | sha256sum -c -
 ```
 
 To build the four binaries from the tagged source with Go 1.25.11, run the following commands from the repository root. Compare the binary for your platform with the extracted release binary.
 
 ```sh
-git verify-tag v0.2.0
-git checkout --detach v0.2.0
+git verify-tag v0.2.1
+git checkout --detach v0.2.1
 bash scripts/build-fork.sh dist
 python3 scripts/package-fork.py dist local-assets
 ```
 
 The packaging script needs Python 3.10 or newer and a new destination directory. It reads the modules linked into each binary, follows Go module replacements and compares their checksums with `go.sum`. Each `.cdx.json` file is a CycloneDX 1.6 inventory of the embedded modules and standard library for one target. The build record binds the source revision to the four extracted binary hashes. Compare those hashes when rebuilding. ZIP compression can depend on the local zlib version.
 
-The signed SHA-256 list covers the archives, inventories and build record. Verify its detached signature before checking the files. With the full distribution in one directory, use `sha256sum -c packer-plugin-proxmox_v0.2.0_SHA256SUMS` on Linux or `shasum -a 256 -c packer-plugin-proxmox_v0.2.0_SHA256SUMS` on macOS. A local build emits an unsigned list.
+The signed SHA-256 list covers the archives, inventories and build record. Verify its detached signature before checking the files. With the full distribution in one directory, use `sha256sum -c packer-plugin-proxmox_v0.2.1_SHA256SUMS` on Linux or `shasum -a 256 -c packer-plugin-proxmox_v0.2.1_SHA256SUMS` on macOS. A local build emits an unsigned list.
 
 See the [ISO](.web-docs/components/builder/iso/README.md) and [Clone](.web-docs/components/builder/clone/README.md) builder references, [upstream contributing guide](.github/CONTRIBUTING.md) and [MPL 2.0 license](LICENSE).

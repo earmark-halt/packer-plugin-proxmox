@@ -82,6 +82,8 @@ type FlatConfig struct {
 	ProxmoxURLRaw                   *string                       `mapstructure:"proxmox_url" required:"true" cty:"proxmox_url" hcl:"proxmox_url"`
 	SkipCertValidation              *bool                         `mapstructure:"insecure_skip_tls_verify" cty:"insecure_skip_tls_verify" hcl:"insecure_skip_tls_verify"`
 	TLSCAFile                       *string                       `mapstructure:"tls_ca_file" cty:"tls_ca_file" hcl:"tls_ca_file"`
+	TLSMinVersion                   *string                       `mapstructure:"tls_min_version" cty:"tls_min_version" hcl:"tls_min_version"`
+	TLSCurvePreferences             []string                      `mapstructure:"tls_curve_preferences" cty:"tls_curve_preferences" hcl:"tls_curve_preferences"`
 	Username                        *string                       `mapstructure:"username" required:"true" cty:"username" hcl:"username"`
 	Password                        *string                       `mapstructure:"password" cty:"password" hcl:"password"`
 	Token                           *string                       `mapstructure:"token" cty:"token" hcl:"token"`
@@ -222,6 +224,8 @@ func (*FlatConfig) HCL2Spec() map[string]hcldec.Spec {
 		"proxmox_url":                         &hcldec.AttrSpec{Name: "proxmox_url", Type: cty.String, Required: false},
 		"insecure_skip_tls_verify":            &hcldec.AttrSpec{Name: "insecure_skip_tls_verify", Type: cty.Bool, Required: false},
 		"tls_ca_file":                         &hcldec.AttrSpec{Name: "tls_ca_file", Type: cty.String, Required: false},
+		"tls_min_version":                     &hcldec.AttrSpec{Name: "tls_min_version", Type: cty.String, Required: false},
+		"tls_curve_preferences":               &hcldec.AttrSpec{Name: "tls_curve_preferences", Type: cty.List(cty.String), Required: false},
 		"username":                            &hcldec.AttrSpec{Name: "username", Type: cty.String, Required: false},
 		"password":                            &hcldec.AttrSpec{Name: "password", Type: cty.String, Required: false},
 		"token":                               &hcldec.AttrSpec{Name: "token", Type: cty.String, Required: false},

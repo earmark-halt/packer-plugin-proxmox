@@ -62,6 +62,10 @@ type Config struct {
 	// PEM trust bundle for this Proxmox connection. Replaces the system root
 	// set for this client only. Server name verification remains enabled.
 	TLSCAFile string `mapstructure:"tls_ca_file"`
+	// Set to "1.3" to require verified HTTPS with TLS 1.3 or later, without redirects.
+	TLSMinVersion *string `mapstructure:"tls_min_version"`
+	// Only ["X25519MLKEM768"] is supported. Implies a TLS 1.3 minimum.
+	TLSCurvePreferences []string `mapstructure:"tls_curve_preferences"`
 	// Username when authenticating to Proxmox, including
 	// the realm. For example `user@pve` to use the local Proxmox realm. When using
 	// token authentication, the username must include the token id after an exclamation
@@ -989,6 +993,9 @@ func (c *Config) Prepare(upper interface{}, raws ...interface{}) ([]string, []st
 	}
 	if c.proxmoxURL, err = url.Parse(c.ProxmoxURLRaw); err != nil {
 		errs = packersdk.MultiErrorAppend(errs, fmt.Errorf("could not parse proxmox_url: %s", err))
+	}
+	if err := c.validateAPITLS(); err != nil {
+		errs = packersdk.MultiErrorAppend(errs, err)
 	}
 	if c.Node == "" {
 		errs = packersdk.MultiErrorAppend(errs, errors.New("node must be specified"))

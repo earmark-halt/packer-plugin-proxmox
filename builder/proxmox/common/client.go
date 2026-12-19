@@ -16,9 +16,47 @@ import (
 	"github.com/hashicorp/packer-plugin-sdk/multistep"
 )
 
+func (c *Config) strictAPITLS() bool {
+	return c.TLSMinVersion != nil || c.TLSCurvePreferences != nil
+}
+
+func (c *Config) validateAPITLS() error {
+	if !c.strictAPITLS() {
+		return nil
+	}
+	if c.TLSMinVersion != nil && *c.TLSMinVersion != "1.3" {
+		return fmt.Errorf("tls_min_version must be 1.3")
+	}
+	if g := c.TLSCurvePreferences; g != nil && (len(g) != 1 || g[0] != "X25519MLKEM768") {
+		return fmt.Errorf("tls_curve_preferences requires only X25519MLKEM768")
+	}
+	u := c.proxmoxURL
+	if c.SkipCertValidation || u == nil || u.Scheme != "https" || u.Hostname() == "" ||
+		u.User != nil || u.RawQuery != "" || u.Fragment != "" {
+		return fmt.Errorf("strict API TLS requires a verified HTTPS endpoint")
+	}
+	return nil
+}
+
 func newProxmoxClient(config Config) (*proxmox.Client, error) {
 	tlsConfig := &tls.Config{
 		InsecureSkipVerify: config.SkipCertValidation,
+	}
+
+	if err := config.validateAPITLS(); err != nil {
+		return nil, err
+	}
+	if config.strictAPITLS() {
+		tlsConfig.MinVersion = tls.VersionTLS13
+	}
+	if config.TLSCurvePreferences != nil {
+		tlsConfig.CurvePreferences = []tls.CurveID{tls.X25519MLKEM768}
+		tlsConfig.VerifyConnection = func(cs tls.ConnectionState) error {
+			if cs.CurveID != tls.X25519MLKEM768 {
+				return fmt.Errorf("API TLS requires X25519MLKEM768")
+			}
+			return nil
+		}
 	}
 
 	if config.TLSCAFile != "" {
@@ -48,6 +86,8 @@ func newProxmoxClient(config Config) (*proxmox.Client, error) {
 
 	if config.BeforeStartCommand != nil {
 		httpClient.Timeout = config.TaskTimeout
+	}
+	if config.BeforeStartCommand != nil || config.strictAPITLS() {
 		httpClient.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
 	}
 	client, err := proxmox.NewClient(strings.TrimSuffix(config.proxmoxURL.String(), "/"), httpClient, "", tlsConfig, "", int(config.TaskTimeout.Seconds()))

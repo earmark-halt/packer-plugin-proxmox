@@ -110,6 +110,10 @@ in the image's Cloud-Init settings for provisioning.
 - `tls_ca_file` (string) - PEM trust bundle for this Proxmox connection. Replaces the system root
   set for this client only. Server name verification remains enabled.
 
+- `tls_min_version` (\*string) - Set to "1.3" to require verified HTTPS with TLS 1.3 or later, without redirects.
+
+- `tls_curve_preferences` ([]string) - Only ["X25519MLKEM768"] is supported. Implies a TLS 1.3 minimum.
+
 - `password` (string) - Password for the user.
   For API tokens please use `token`.
   Can also be set via the `PROXMOX_PASSWORD` environment variable.

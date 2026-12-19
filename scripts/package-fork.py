@@ -11,7 +11,7 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = "https://github.com/earmark-halt/packer-plugin-proxmox"
-VERSION = "0.2.0"
+VERSION = "0.2.1"
 PREFIX = f"packer-plugin-proxmox_v{VERSION}"
 TARGETS = ["darwin_amd64", "darwin_arm64", "linux_amd64", "linux_arm64"]
 

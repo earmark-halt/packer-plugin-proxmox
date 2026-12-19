@@ -55,3 +55,11 @@ After an interruption, locate the original task, compare the marker, VM identity
 ## Local test
 
 With this plugin installed in an isolated `PACKER_PLUGIN_PATH`, run `python3 verification/first_boot.py`. The test uses real Packer RPC, a temporary local TLS server and synthetic credentials. It exercises interruptions, timeouts, rejected requests and missing responses without connecting to PVE. The test decision program is specific to that fixture.
+
+### Pending boot order after a media change
+
+Changing media on a running VM can leave the current boot order intact while the pending order includes the optical drive. Check both configuration views and the pending list after insertion and ejection, even when the request explicitly specified the previous order. A matching suffix alone does not establish who changed it.
+
+The verified builder checks a stopped VM. It does not change media on a running guest or revert a pending boot order. A retained empty drive is not a declared replacement volume. The history check allows at most one intervening configuration task per declared replacement, by the same principal. A separate corrective update can therefore cause finalization to stop even if the resulting configuration looks correct. Reconcile the original tasks independently. Do not automatically retry the build or clear pending settings.
+
+Run `python3 verification/first_boot.py --media` with the isolated plugin installation. The fixture models the views and task history visible to the builder, including rejected ejections, conflicting updates, unavailable reads and a discrepancy after the final write. It counts writes under both abort and cleanup policies.
