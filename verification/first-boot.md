@@ -35,6 +35,12 @@ The builder reads the state again and requires an unchanged configuration and hi
 
 ## Installation and media
 
+For one plugin-owned replacement, follow the [managed swap protocol](iso-swap.md). It requires a trusted readiness command. A separate observer can supply complete history without granting node audit access to the writer.
+
+### External provisioner limitations
+
+The following behavior applies when all swap settings are omitted.
+
 Use `communicator = "none"` for a guest without networking. A trusted `shell-local` provisioner can watch a serial console, collect success evidence and fail the build if an expected signal never arrives. For a planned replacement, set `final_iso_file` on just that drive. The provisioner must verify the signal, validate the replacement, use a digest-guarded update under the same principal and recheck both PVE views. A replacement changes the expected volume in that position. Omitting this option requires the original volume at finalization.
 
 After provisioning the builder waits for guest shutdown without issuing power requests. It compares the stopped VM with the approved state, allowing only declared media changes. A single configuration POST with the latest digest removes every CD-ROM and sets the boot order. The builder reads the result, confirms the exact final task and returns a VM artifact. Starting the installed OS requires a separate decision.
@@ -60,6 +66,6 @@ With this plugin installed in an isolated `PACKER_PLUGIN_PATH`, run `python3 ver
 
 Changing media on a running VM can leave the current boot order intact while the pending order includes the optical drive. Check both configuration views and the pending list after insertion and ejection, even when the request explicitly specified the previous order. A matching suffix alone does not establish who changed it.
 
-The verified builder checks a stopped VM. It does not change media on a running guest or revert a pending boot order. A retained empty drive is not a declared replacement volume. The history check allows at most one intervening configuration task per declared replacement, by the same principal. A separate corrective update can therefore cause finalization to stop even if the resulting configuration looks correct. Reconcile the original tasks independently. Do not automatically retry the build or clear pending settings.
+With external provisioning, the verified builder checks a stopped VM. It does not change media on a running guest or revert a pending boot order. A retained empty drive is not a declared replacement volume. The history check allows at most one intervening configuration task per declared replacement, by the same principal. A separate corrective update can therefore cause finalization to stop even if the resulting configuration looks correct. Reconcile the original tasks independently. Do not automatically retry the build or clear pending settings.
 
 Run `python3 verification/first_boot.py --media` with the isolated plugin installation. The fixture models the views and task history visible to the builder, including rejected ejections, conflicting updates, unavailable reads and a discrepancy after the final write. It counts writes under both abort and cleanup policies.

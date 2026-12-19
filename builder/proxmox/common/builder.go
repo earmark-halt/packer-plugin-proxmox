@@ -93,11 +93,15 @@ func (b *Builder) Run(ctx context.Context, ui packersdk.Ui, hook packersdk.Hook,
 			Host:      commHost((*comm).Host()),
 			SSHConfig: (*comm).SSHConfigFunc(),
 		},
-		&commonsteps.StepProvision{},
+	}
+	if b.config.ISOSwapCommand != nil {
+		coreSteps = append(coreSteps, &stepSwapISO{})
+	}
+	coreSteps = append(coreSteps, &commonsteps.StepProvision{},
 		&commonsteps.StepCleanupTempKeys{
 			Comm: &b.config.Comm,
 		},
-	}
+	)
 	if b.config.BeforeStartCommand != nil {
 		coreSteps = append(coreSteps, &stepFinishVerifiedVM{})
 	} else {

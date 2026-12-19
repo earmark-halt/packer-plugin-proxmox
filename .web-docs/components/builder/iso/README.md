@@ -146,6 +146,18 @@ in the image's Cloud-Init settings for provisioning.
   See the first boot verification protocol for input and required output.
   Enables single submissions and preserves the VM on errors.
 
+- `iso_swap_command` ([]string) - Optional absolute command and arguments to attest installer readiness
+  for one plugin-managed live ISO replacement. See the ISO swap protocol.
+
+- `iso_swap_audit_command` ([]string) - Optional independent read-only history checker for managed swaps.
+  Required when only the observer has node Sys.Audit. See the ISO swap protocol.
+
+- `iso_swap_generation` (string) - Expected personalisation generation for iso_swap_command. Use a
+  distinct opaque identifier per build, never a credential.
+
+- `iso_swap_timeout` (duration string | ex: "1h5m2s") - Deadline from the authenticated installer signal through verification
+  of the live change. Defaults to 600s and cannot exceed 600s.
+
 - `before_start_timeout` (duration string | ex: "1h5m2s") - Deadline for the verifier and both stopped VM checks. Defaults to 2m.
 
 - `shutdown_timeout` (duration string | ex: "1h5m2s") - Wait for the guest to power itself off after provisioning. Required for
@@ -429,7 +441,8 @@ HCL2 example:
   Either `iso_file` OR `iso_url` must be specifed.
 
 - `final_iso_file` (string) - For verified installations, the expected replacement ISO at this slot
-  after provisioning. The provisioner is responsible for the media change.
+  after provisioning. With iso_swap_command the plugin performs the change.
+  Otherwise a trusted provisioner is responsible for it.
   Omit to require the original medium throughout the build.
 
 - `iso_storage_pool` (string) - Proxmox storage pool onto which to upload

@@ -27,6 +27,7 @@ type verifiedVM struct {
 	startID                                          string
 	finalID                                          string
 	approved                                         map[string]any
+	swap                                             *liveSwap
 }
 
 func (v *verifiedVM) base() string {
@@ -40,6 +41,11 @@ func (v *verifiedVM) create(ctx context.Context, model proxmox.ConfigQemu) error
 		return errors.New("expected one new VM with an explicit ID")
 	}
 	v.createAttempted = true
+	if v.c.ISOSwapCommand != nil {
+		if err := v.auditVisibility(ctx, nil); err != nil {
+			return err
+		}
+	}
 	var info struct {
 		Version string `json:"version"`
 	}
@@ -94,14 +100,13 @@ func (v *verifiedVM) stopped(ctx context.Context) (bool, error) {
 // Require the original create task in the visible history. The independent
 // verifier must also establish that the history is complete for its reservation.
 func (v *verifiedVM) checkHistory(ctx context.Context, started bool) error {
-	var tasks []struct {
-		UPID   string `json:"upid"`
-		Type   string `json:"type"`
-		Status string `json:"status"`
-	}
+	var tasks []historyTask
 	endpoint := fmt.Sprintf("/nodes/%s/tasks?vmid=%d&source=all&limit=100", url.PathEscape(v.c.Node), v.c.VMID)
 	if err := v.api.ReadData(ctx, endpoint, &tasks); err != nil {
 		return err
+	}
+	if v.c.ISOSwapCommand != nil {
+		return v.checkSwapTasks(ctx, tasks)
 	}
 	// Require the exact final task at the head and allow at most one
 	// intervening update per declared replacement, by this same principal.
@@ -137,6 +142,7 @@ func (v *verifiedVM) checkHistory(ctx context.Context, started bool) error {
 }
 
 type pendingProperty struct {
+	Value   any    `json:"value"`
 	Key     string `json:"key"`
 	Pending any    `json:"pending"`
 	Delete  any    `json:"delete"`
@@ -164,8 +170,10 @@ func (v *verifiedVM) snapshot(ctx context.Context, started bool) (map[string]any
 	if !off {
 		return nil, errors.New("VM must be stopped")
 	}
-	if err := v.checkHistory(ctx, started); err != nil {
-		return nil, err
+	if v.c.ISOSwapCommand == nil {
+		if err := v.checkHistory(ctx, started); err != nil {
+			return nil, err
+		}
 	}
 	var pending []pendingProperty
 	if err := v.api.ReadData(ctx, v.base()+"/pending", &pending); err != nil {
@@ -187,6 +195,17 @@ func (v *verifiedVM) snapshot(ctx context.Context, started bool) (map[string]any
 	description, _ := current["description"].(string)
 	if current["name"] != v.c.VMName || strings.TrimSuffix(description, "\n") != v.marker() || current["lock"] != nil || !digestRE.MatchString(digest) || !reflect.DeepEqual(current, future) {
 		return nil, errors.New("unexpected VM owner, lock, digest or configuration")
+	}
+	if v.c.ISOSwapCommand != nil {
+		if _, err := v.pendingBoot(current, future, pending, false); err != nil {
+			return nil, err
+		}
+		if err := v.checkHistory(ctx, started); err != nil {
+			return nil, err
+		}
+		if off, err = v.stopped(ctx); err != nil || !off {
+			return nil, errors.New("cannot confirm stopped VM")
+		}
 	}
 	return current, nil
 }
@@ -219,13 +238,23 @@ func (v *verifiedVM) start(ctx context.Context) error {
 	if !reflect.DeepEqual(first, last) {
 		return errors.New("VM changed during verification")
 	}
+	if v.c.ISOSwapCommand != nil {
+		if err := v.prepareSwap(first); err != nil {
+			return err
+		}
+	}
 	if err := check.Err(); err != nil {
 		return err
 	}
 	// PVE does not support a configuration digest on status/start. Avoid a
 	// separate runner step or debug prompt between this check and submission.
 	v.approved = first
+	startTime := time.Now()
 	v.startID, err = v.log.submit(check, v.c, v.api, "qmstart", v.base()+"/status/start", nil)
+	if err == nil && v.swap != nil {
+		v.swap.launched = startTime
+		return v.checkInstaller(ctx)
+	}
 	return err
 }
 
@@ -261,7 +290,13 @@ func (v *verifiedVM) waitStopped(ctx context.Context) error {
 	wait, cancel := context.WithTimeout(ctx, v.c.ShutdownTimeout)
 	defer cancel()
 	for {
-		off, err := v.stopped(wait)
+		var off bool
+		var err error
+		if v.swap != nil {
+			off, err = v.installerStatus(wait)
+		} else {
+			off, err = v.stopped(wait)
+		}
 		if err != nil {
 			return err
 		}
@@ -281,6 +316,9 @@ func (v *verifiedVM) finish(ctx context.Context) error {
 		return errors.New("unconfirmed first boot or repeated finalization")
 	}
 	v.finishAttempted = true
+	if v.c.ISOSwapCommand != nil && (v.swap == nil || v.swap.confirmed == nil) {
+		return errors.New("live ISO replacement not confirmed")
+	}
 	if err := v.waitStopped(ctx); err != nil {
 		return err
 	}
@@ -290,6 +328,9 @@ func (v *verifiedVM) finish(ctx context.Context) error {
 	}
 	if err := v.media(before, true); err != nil {
 		return err
+	}
+	if v.swap != nil && !reflect.DeepEqual(before, v.swap.confirmed) {
+		return errors.New("configuration changed after live ISO replacement")
 	}
 	expected := maps.Clone(v.approved)
 	// Only explicitly declared media replacements are allowed during provisioning.
@@ -317,6 +358,9 @@ func (v *verifiedVM) finish(ctx context.Context) error {
 	after, err := v.snapshot(ctx, true)
 	if err != nil {
 		return err
+	}
+	if v.swap != nil && before["digest"] == after["digest"] {
+		return errors.New("stale final digest")
 	}
 	expected["digest"] = after["digest"]
 	if !reflect.DeepEqual(expected, after) || !isDisk(after[strings.TrimPrefix(v.c.FinalBoot, "order=")]) {

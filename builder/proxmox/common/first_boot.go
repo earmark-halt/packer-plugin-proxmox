@@ -24,12 +24,15 @@ var (
 )
 
 // ValidateFirstBoot is called after the builder has assigned default DVD slots.
-// The guarded path owns just one create, start and final update. It never
+// The guarded path owns one create, one start and bounded updates. It never
 // overwrites another object and does not attempt to clean up on uncertainty.
 func (c *Config) ValidateFirstBoot(boot *ISOsConfig) error {
 	media := c.ISOs
 	if boot != nil {
 		media = append([]ISOsConfig{*boot}, media...)
+	}
+	if err := c.validateSwap(media); err != nil {
+		return err
 	}
 	if c.BeforeStartCommand == nil {
 		if c.BeforeStartTimeout != 0 || c.ShutdownTimeout != 0 || c.FinalBoot != "" {
@@ -115,18 +118,21 @@ func runVerifier(ctx context.Context, argv []string, request bootRequest) error 
 	if err != nil {
 		return err
 	}
-	reply := &replyWriter{remaining: []byte("allow " + request.Challenge + "\n")}
+	return runDecision(ctx, argv, data, "allow "+request.Challenge+"\n", "before_start_command", "this start")
+}
+
+func runDecision(ctx context.Context, argv []string, data []byte, expected, setting, action string) error {
+	reply := &replyWriter{remaining: []byte(expected)}
 	cmd := exec.CommandContext(ctx, argv[0], argv[1:]...)
 	cmd.Stdin = bytes.NewReader(append(data, '\n'))
 	cmd.Stdout = reply
 	cmd.Stderr = io.Discard
 	cmd.Env = []string{"PATH=/usr/bin:/bin", "LANG=C"}
 	cmd.WaitDelay = time.Second
-	if err = cmd.Run(); ctx.Err() != nil {
-		return fmt.Errorf("before_start_command: %w", ctx.Err())
-	}
-	if err != nil || len(reply.remaining) != 0 {
-		return errors.New("before_start_command did not confirm this start")
+	if err := cmd.Run(); ctx.Err() != nil {
+		return fmt.Errorf("%s: %w", setting, ctx.Err())
+	} else if err != nil || len(reply.remaining) != 0 {
+		return fmt.Errorf("%s did not confirm %s", setting, action)
 	}
 	return nil
 }

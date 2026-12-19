@@ -93,6 +93,10 @@ type FlatConfig struct {
 	DisablePowerRetries             *bool                         `mapstructure:"disable_power_retries" cty:"disable_power_retries" hcl:"disable_power_retries"`
 	TaskLog                         *string                       `mapstructure:"task_log" cty:"task_log" hcl:"task_log"`
 	BeforeStartCommand              []string                      `mapstructure:"before_start_command" cty:"before_start_command" hcl:"before_start_command"`
+	ISOSwapCommand                  []string                      `mapstructure:"iso_swap_command" cty:"iso_swap_command" hcl:"iso_swap_command"`
+	ISOSwapAuditCommand             []string                      `mapstructure:"iso_swap_audit_command" cty:"iso_swap_audit_command" hcl:"iso_swap_audit_command"`
+	ISOSwapGeneration               *string                       `mapstructure:"iso_swap_generation" cty:"iso_swap_generation" hcl:"iso_swap_generation"`
+	ISOSwapTimeout                  *string                       `mapstructure:"iso_swap_timeout" cty:"iso_swap_timeout" hcl:"iso_swap_timeout"`
 	BeforeStartTimeout              *string                       `mapstructure:"before_start_timeout" cty:"before_start_timeout" hcl:"before_start_timeout"`
 	ShutdownTimeout                 *string                       `mapstructure:"shutdown_timeout" cty:"shutdown_timeout" hcl:"shutdown_timeout"`
 	FinalBoot                       *string                       `mapstructure:"final_boot" cty:"final_boot" hcl:"final_boot"`
@@ -235,6 +239,10 @@ func (*FlatConfig) HCL2Spec() map[string]hcldec.Spec {
 		"disable_power_retries":               &hcldec.AttrSpec{Name: "disable_power_retries", Type: cty.Bool, Required: false},
 		"task_log":                            &hcldec.AttrSpec{Name: "task_log", Type: cty.String, Required: false},
 		"before_start_command":                &hcldec.AttrSpec{Name: "before_start_command", Type: cty.List(cty.String), Required: false},
+		"iso_swap_command":                    &hcldec.AttrSpec{Name: "iso_swap_command", Type: cty.List(cty.String), Required: false},
+		"iso_swap_audit_command":              &hcldec.AttrSpec{Name: "iso_swap_audit_command", Type: cty.List(cty.String), Required: false},
+		"iso_swap_generation":                 &hcldec.AttrSpec{Name: "iso_swap_generation", Type: cty.String, Required: false},
+		"iso_swap_timeout":                    &hcldec.AttrSpec{Name: "iso_swap_timeout", Type: cty.String, Required: false},
 		"before_start_timeout":                &hcldec.AttrSpec{Name: "before_start_timeout", Type: cty.String, Required: false},
 		"shutdown_timeout":                    &hcldec.AttrSpec{Name: "shutdown_timeout", Type: cty.String, Required: false},
 		"final_boot":                          &hcldec.AttrSpec{Name: "final_boot", Type: cty.String, Required: false},

@@ -266,10 +266,10 @@ class Server(http.server.ThreadingHTTPServer):
         return conn, addr
 
 
-def run_case(root, case, expected, on_error, *, options=None, version=None, classic=False):
+def run_case(root, case, expected, on_error, *, options=None, version=None, classic=False, fixture=None):
     folder = root / (case + "-" + on_error)
     folder.mkdir()
-    with Server(("127.0.0.1", 0), Handler) as s:
+    with Server(("127.0.0.1", 0), fixture or Handler) as s:
         s.case, s.folder, s.token = case, folder, secrets.token_hex(24)
         s.writes, s.tasks, s.bad = [], [], []
         s.ready, s.done, s.late = threading.Event(), threading.Event(), threading.Event()
@@ -284,7 +284,10 @@ def run_case(root, case, expected, on_error, *, options=None, version=None, clas
             tls.minimum_version = tls.maximum_version = version
         if classic:
             tls.set_ecdh_curve("X25519")
-        template(s)
+        if fixture:
+            fixture.prepare(s)
+        else:
+            template(s)
         threading.Thread(target=s.serve_forever, args=(0.03,), daemon=True).start()
         args = ["packer", "build", "-color=false", "-on-error=" + on_error]
         if case == "force":
@@ -311,6 +314,8 @@ def run_case(root, case, expected, on_error, *, options=None, version=None, clas
         records = (folder / "tasks").read_text() if (folder / "tasks").exists() else ""
         if s.token in records + log:
             raise RuntimeError("credential in output")
+        if fixture:
+            return fixture.check(s, cmd.returncode, records, log, expected)
         if version and not expected:
             # Reject invalid options locally. All other failures must reach
             # the TLS listener without sending any HTTP request.

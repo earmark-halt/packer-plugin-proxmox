@@ -20,7 +20,8 @@
   Either `iso_file` OR `iso_url` must be specifed.
 
 - `final_iso_file` (string) - For verified installations, the expected replacement ISO at this slot
-  after provisioning. The provisioner is responsible for the media change.
+  after provisioning. With iso_swap_command the plugin performs the change.
+  Otherwise a trusted provisioner is responsible for it.
   Omit to require the original medium throughout the build.
 
 - `iso_storage_pool` (string) - Proxmox storage pool onto which to upload

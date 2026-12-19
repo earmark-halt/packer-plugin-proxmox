@@ -28,6 +28,7 @@ type taskEvent struct {
 	Node      string    `json:"node"`
 	VMID      int       `json:"vmid,omitempty"`
 	Operation string    `json:"operation"`
+	Stage     string    `json:"stage,omitempty"`
 	Phase     string    `json:"phase"`
 	UPID      string    `json:"upid,omitempty"`
 }
@@ -52,11 +53,11 @@ func newTaskLog(path string) (*taskLog, error) {
 	return &taskLog{file: f, build: rand.Text()}, nil
 }
 
-func (l *taskLog) record(node string, vmid int, op, phase, id string) error {
+func (l *taskLog) record(node string, vmid int, op, stage, phase, id string) error {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	if l.err == nil {
-		l.err = json.NewEncoder(l.file).Encode(taskEvent{Time: time.Now().UTC(), Build: l.build, Node: node, VMID: vmid, Operation: op, Phase: phase, UPID: id})
+		l.err = json.NewEncoder(l.file).Encode(taskEvent{Time: time.Now().UTC(), Build: l.build, Node: node, VMID: vmid, Operation: op, Stage: stage, Phase: phase, UPID: id})
 	}
 	if l.err == nil {
 		l.err = l.file.Sync()
@@ -81,7 +82,7 @@ func (l *taskLog) observe(id string) {
 		return
 	}
 	vmid, _ := strconv.Atoi(fields[6])
-	_ = l.record(fields[1], vmid, fields[5], "accepted", id)
+	_ = l.record(fields[1], vmid, fields[5], "", "accepted", id)
 }
 
 type taskStatus struct {
@@ -137,14 +138,25 @@ func (l *taskLog) submit(ctx context.Context, c *Config, api taskAPI, op, path s
 	if err := ctx.Err(); err != nil {
 		return "", err
 	}
-	if err := l.record(c.Node, c.VMID, op, "submitting", ""); err != nil {
+	stage := ""
+	if c.ISOSwapCommand != nil && op == "qmconfig" {
+		switch {
+		case params["revert"] == "boot":
+			stage = "revert"
+		case params["delete"] != nil:
+			stage = "finish"
+		default:
+			stage = "swap"
+		}
+	}
+	if err := l.record(c.Node, c.VMID, op, stage, "submitting", ""); err != nil {
 		return "", err
 	}
 	ctx, cancel := context.WithTimeout(ctx, c.TaskTimeout)
 	defer cancel()
 	id, err := api.SubmitTask(ctx, path, params)
 	unknown := func(reason error) (string, error) {
-		writeErr := l.record(c.Node, c.VMID, op, "unknown", "")
+		writeErr := l.record(c.Node, c.VMID, op, stage, "unknown", "")
 		return "", fmt.Errorf("%s outcome unknown, reconcile before retrying: %w", op, errors.Join(reason, writeErr))
 	}
 	if err != nil {
@@ -153,7 +165,7 @@ func (l *taskLog) submit(ctx context.Context, c *Config, api taskAPI, op, path s
 	if !c.taskMatches(id, op) {
 		return unknown(errors.New("unexpected task identity"))
 	}
-	if err = l.record(c.Node, c.VMID, op, "accepted", id); err != nil {
+	if err = l.record(c.Node, c.VMID, op, stage, "accepted", id); err != nil {
 		return "", err
 	}
 	for {
@@ -167,9 +179,9 @@ func (l *taskLog) submit(ctx context.Context, c *Config, api taskAPI, op, path s
 				if st.Exit == "" {
 					return unknown(errors.New("missing exit status"))
 				}
-				return "", errors.Join(fmt.Errorf("%s ended without OK, inspect task_log", op), l.record(c.Node, c.VMID, op, "not_ok", id))
+				return "", errors.Join(fmt.Errorf("%s ended without OK, inspect task_log", op), l.record(c.Node, c.VMID, op, stage, "not_ok", id))
 			}
-			if err := l.record(c.Node, c.VMID, op, "ok", id); err != nil {
+			if err := l.record(c.Node, c.VMID, op, stage, "ok", id); err != nil {
 				return "", err
 			}
 			return id, ctx.Err()
