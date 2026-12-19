@@ -109,7 +109,9 @@ go test -race ./...
 
 ## Verify or rebuild the distribution
 
-Verify the Git tag and detached checksum signature with OpenPGP fingerprint `DEFE302C69677F75B37FB86FA04061B8280B342F`. Verify the fingerprint independently before trusting the key. Download the ZIP for your platform and the two checksum files from the distribution. For example, with the public key in your keyring and the Linux amd64 archive in the current directory, run the commands below and check for a matching signature and an OK checksum.
+**Signing key change for v0.2.1.** The signed tag and detached SHA-256 checksum list for this release use the OpenPGP primary key `CA6FEE279E29BC4B255BB5015D7F6BDA4B1585E5` with SHA-512 signatures. The previous release, v0.2.0, used `DEFE302C69677F75B37FB86FA04061B8280B342F`. This change applies to v0.2.1 only.
+
+Verify the tag and checksum signature against the v0.2.1 primary key. Verify the fingerprint independently before trusting the key. Download the ZIP for your platform and the two checksum files from the distribution. For example, with the public key in your keyring and the Linux amd64 archive in the current directory, run the commands below and check for a matching signature and an OK checksum.
 
 ```sh
 gpg --verify packer-plugin-proxmox_v0.2.1_SHA256SUMS.sig packer-plugin-proxmox_v0.2.1_SHA256SUMS
