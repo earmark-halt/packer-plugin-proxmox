@@ -32,6 +32,8 @@ import (
 // when separately selected by a caller with an independent one-use grant.
 type CleanupBuilder struct{ c CleanupConfig }
 type CleanupConfig struct {
+	RecoveredCreate     string `mapstructure:"recovered_create_upid"`
+	EvidenceHash        string `mapstructure:"recovery_evidence_sha256"`
 	common.PackerConfig `mapstructure:",squash"`
 	URL                 string            `mapstructure:"proxmox_url" required:"true"`
 	Username            string            `mapstructure:"username" required:"true"`
@@ -67,6 +69,8 @@ func (b *CleanupBuilder) Prepare(raws ...interface{}) ([]string, []string, error
 	return nil, nil, err
 }
 
+var cleanupHash = regexp.MustCompile(`^[0-9a-f]{64}$`)
+
 func (c *CleanupConfig) policy() (*Config, error) {
 	u, err := url.Parse(c.URL)
 	if err != nil || u.Scheme != "https" || u.Hostname() == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" || u.ForceQuery || u.RawPath != "" || strings.TrimSuffix(u.Path, "/") != "/api2/json" {
@@ -81,8 +85,20 @@ func (c *CleanupConfig) policy() (*Config, error) {
 	if !localNode.MatchString(c.Node) || !localNode.MatchString(c.Name) || c.ID < 100 || c.ID > 999999999 || !vmGeneration.MatchString(c.Generation) || c.Generation == "00000000-0000-0000-0000-000000000000" || !digestRE.MatchString(c.Digest) || len(c.Volumes) == 0 {
 		return nil, errors.New("missing or invalid cleanup identity, digest or volumes")
 	}
-	if !filepath.IsAbs(c.Journal) || !regexp.MustCompile(`^[0-9a-f]{64}$`).MatchString(c.Hash) || (c.Outcome != "success" && c.Outcome != "failed_before_start") || !generationName.MatchString(c.Grant) || len(c.Command) == 0 || !filepath.IsAbs(c.Command[0]) {
+	if !filepath.IsAbs(c.Journal) || !cleanupHash.MatchString(c.Hash) || !generationName.MatchString(c.Grant) || len(c.Command) == 0 || !filepath.IsAbs(c.Command[0]) {
 		return nil, errors.New("cleanup requires the original task_log and hash, known outcome, cleanup_id and absolute cleanup_command")
+	}
+	switch c.Outcome {
+	case "recovered_create":
+		if c.RecoveredCreate == "" || !cleanupHash.MatchString(c.EvidenceHash) || c.EvidenceHash == c.Hash {
+			return nil, errors.New("recovered_create requires an independently pinned creation ID and evidence hash")
+		}
+	case "success", "failed_before_start", "finalization_denied":
+		if c.RecoveredCreate != "" || c.EvidenceHash != "" {
+			return nil, errors.New("recovery evidence only applies to recovered_create")
+		}
+	default:
+		return nil, errors.New("unsupported cleanup_outcome")
 	}
 	for _, arg := range c.Command {
 		if strings.ContainsRune(arg, 0) {
@@ -109,6 +125,25 @@ func (c *CleanupConfig) plan(policy *Config) (*cleanupPlan, error) {
 	}
 	lines := bytes.Split(data[:len(data)-1], []byte("\n"))
 	stages := []string{""}
+	phases := []string{"submitting", "accepted", "ok"}
+	if c.Outcome == "recovered_create" {
+		phases = []string{"submitting", "unknown"}
+		if !policy.taskMatches(c.RecoveredCreate, "qmcreate") {
+			return nil, errors.New("unexpected recovered creation identity")
+		}
+	}
+	if c.Outcome == "finalization_denied" {
+		switch len(lines) {
+		case 6:
+			stages = []string{"", ""}
+		case 9:
+			stages = []string{"", "", "swap"}
+		case 12:
+			stages = []string{"", "", "swap", "revert"}
+		default:
+			return nil, errors.New("expected an explicitly denied final update")
+		}
+	}
 	if c.Outcome == "success" {
 		switch len(lines) {
 		case 9:
@@ -121,7 +156,7 @@ func (c *CleanupConfig) plan(policy *Config) (*cleanupPlan, error) {
 			return nil, errors.New("expected a completed verified build")
 		}
 	}
-	if len(lines) != 3*len(stages) {
+	if len(lines) != len(phases)*len(stages) {
 		return nil, errors.New("unexpected writes for declared outcome")
 	}
 	p := new(cleanupPlan)
@@ -135,16 +170,24 @@ func (c *CleanupConfig) plan(policy *Config) (*cleanupPlan, error) {
 		if i == 0 {
 			p.build = e.Build
 		}
+		task, phase := i/len(phases), i%len(phases)
 		op := "qmconfig"
-		if i < 3 {
+		switch task {
+		case 0:
 			op = "qmcreate"
-		} else if i < 6 {
+		case 1:
 			op = "qmstart"
 		}
-		if err != nil || !bytes.Equal(canonical, line) || e.Time.IsZero() || len(p.build) != 26 || !generationName.MatchString(p.build) || e.Build != p.build || e.Node != c.Node || e.VMID != c.ID || e.Operation != op || e.Stage != stages[i/3] || e.Phase != []string{"submitting", "accepted", "ok"}[i%3] {
+		if err != nil || !bytes.Equal(canonical, line) || e.Time.IsZero() || len(p.build) != 26 || !generationName.MatchString(p.build) || e.Build != p.build || e.Node != c.Node || e.VMID != c.ID || e.Operation != op || e.Stage != stages[task] || e.Phase != phases[phase] {
 			return nil, errors.New("unexpected task record or uncertain outcome")
 		}
-		switch i % 3 {
+		if c.Outcome == "recovered_create" {
+			if e.UPID != "" {
+				return nil, errors.New("unexpected ID in unknown creation journal")
+			}
+			continue
+		}
+		switch phase {
 		case 0:
 			if e.UPID != "" {
 				return nil, errors.New("unexpected intent ID")
@@ -156,9 +199,17 @@ func (c *CleanupConfig) plan(policy *Config) (*cleanupPlan, error) {
 			seen[e.UPID] = true
 			p.ids = append(p.ids, e.UPID)
 		case 2:
-			if e.UPID != p.ids[i/3] {
+			if e.UPID != p.ids[task] {
 				return nil, errors.New("unconfirmed journal task")
 			}
+		}
+	}
+	if c.Outcome == "recovered_create" {
+		p.ids = []string{c.RecoveredCreate}
+	}
+	if c.Outcome == "finalization_denied" {
+		if err := c.checkDenial(p); err != nil {
+			return nil, err
 		}
 	}
 	p.receipt = filepath.Join(filepath.Dir(c.Journal), fmt.Sprintf("qmdestroy-%x.jsonl", sha256.Sum256([]byte(p.ids[0]))))
@@ -266,6 +317,11 @@ func (c *CleanupConfig) destroy(ctx context.Context, v *verifiedVM, p *cleanupPl
 	if err != nil {
 		return err
 	}
+	if c.Outcome == "recovered_create" {
+		if err := c.decision(ctx, p, "reconcile", ""); err != nil {
+			return err
+		}
+	}
 	receipt, err := p.reserve()
 	if err != nil {
 		return err
@@ -315,6 +371,13 @@ func (c *CleanupConfig) decision(ctx context.Context, p *cleanupPlan, phase, id 
 		"create_upid": p.ids[0], "vmgenid": c.Generation, "digest": c.Digest, "volumes": c.Volumes,
 	}
 	reply := "authorize " + challenge + " " + strings.Join(p.ids, " ") + "\n"
+	if phase == "reconcile" {
+		// The observer must supply both pins independently, before authorization.
+		delete(request, "create_upid")
+		reply = "recovered " + challenge + " " + c.EvidenceHash + " " + p.ids[0] + "\n"
+	} else if c.Outcome == "recovered_create" {
+		request["recovery_evidence_sha256"] = c.EvidenceHash
+	}
 	if phase == "absent" {
 		request["destroy_upid"] = id
 		reply = "absent " + challenge + " " + id + "\n"
@@ -372,6 +435,9 @@ func (c *CleanupConfig) inspect(ctx context.Context, v *verifiedVM, p *cleanupPl
 	if err := v.api.ReadData(ctx, path+"all", &tasks); err != nil {
 		return nil, err
 	}
+	if (c.Outcome == "recovered_create" || c.Outcome == "finalization_denied") && len(tasks) != len(p.ids) {
+		return nil, errors.New("ambiguous task history for interrupted build")
+	}
 	if err := v.checkRecordedTasks(ctx, tasks, p.ids); err != nil {
 		return nil, err
 	}
@@ -421,7 +487,7 @@ func (c *CleanupConfig) checkVolumes(cfg map[string]any) error {
 			return errors.New("unsupported or foreign cleanup volume")
 		}
 	}
-	if len(seen) != len(c.Volumes) || disks == 0 || (c.Outcome == "success" && media != 0) || (c.Outcome == "failed_before_start" && media == 0) {
+	if len(seen) != len(c.Volumes) || disks == 0 || (c.Outcome == "success" && media != 0) || (c.Outcome != "success" && media == 0) {
 		return errors.New("incomplete cleanup disk inventory or wrong build phase")
 	}
 	if c.Outcome == "success" {

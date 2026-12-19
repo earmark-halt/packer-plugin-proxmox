@@ -43,6 +43,9 @@
   See the first boot verification protocol for input and required output.
   Enables single submissions and preserves the VM on errors.
 
+- `before_finalize_command` ([]string) - Optional independent decision after guest shutdown and before the final
+  disk-only configuration. See the verified refusal and recovery protocol.
+
 - `iso_swap_command` ([]string) - Optional absolute command and arguments to attest installer readiness
   for one plugin-managed live ISO replacement. See the ISO swap protocol.
 

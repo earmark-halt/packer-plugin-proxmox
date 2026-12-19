@@ -31,6 +31,21 @@ func (c *Config) ValidateFirstBoot(boot *ISOsConfig) error {
 	if boot != nil {
 		media = append([]ISOsConfig{*boot}, media...)
 	}
+	if argv := c.BeforeFinalizeCommand; argv != nil {
+		if c.BeforeStartCommand == nil || len(argv) == 0 || !filepath.IsAbs(argv[0]) || len(c.TLSCurvePreferences) != 1 || c.TLSCurvePreferences[0] != "X25519MLKEM768" || c.Token == "" {
+			return errors.New("before_finalize_command requires a verified token build, absolute executable and hybrid-only TLS")
+		}
+		for _, arg := range argv {
+			if strings.ContainsRune(arg, 0) {
+				return errors.New("invalid before_finalize_command argument")
+			}
+		}
+		for _, iso := range media {
+			if iso.FinalISOFile != "" && c.ISOSwapCommand == nil {
+				return errors.New("before_finalize_command requires plugin-owned media changes")
+			}
+		}
+	}
 	if err := c.validateSwap(media); err != nil {
 		return err
 	}

@@ -107,6 +107,9 @@ type Config struct {
 	// See the first boot verification protocol for input and required output.
 	// Enables single submissions and preserves the VM on errors.
 	BeforeStartCommand []string `mapstructure:"before_start_command"`
+	// Optional independent decision after guest shutdown and before the final
+	// disk-only configuration. See the verified refusal and recovery protocol.
+	BeforeFinalizeCommand []string `mapstructure:"before_finalize_command"`
 	// Optional absolute command and arguments to attest installer readiness
 	// for one plugin-managed live ISO replacement. See the ISO swap protocol.
 	ISOSwapCommand []string `mapstructure:"iso_swap_command"`

@@ -10,6 +10,8 @@ import (
 // FlatCleanupConfig is an auto-generated flat version of CleanupConfig.
 // Where the contents of a field with a `mapstructure:,squash` tag are bubbled up.
 type FlatCleanupConfig struct {
+	RecoveredCreate     *string           `mapstructure:"recovered_create_upid" cty:"recovered_create_upid" hcl:"recovered_create_upid"`
+	EvidenceHash        *string           `mapstructure:"recovery_evidence_sha256" cty:"recovery_evidence_sha256" hcl:"recovery_evidence_sha256"`
 	PackerBuildName     *string           `mapstructure:"packer_build_name" cty:"packer_build_name" hcl:"packer_build_name"`
 	PackerBuilderType   *string           `mapstructure:"packer_builder_type" cty:"packer_builder_type" hcl:"packer_builder_type"`
 	PackerCoreVersion   *string           `mapstructure:"packer_core_version" cty:"packer_core_version" hcl:"packer_core_version"`
@@ -48,6 +50,8 @@ func (*CleanupConfig) FlatMapstructure() interface{ HCL2Spec() map[string]hcldec
 // The decoded values from this spec will then be applied to a FlatCleanupConfig.
 func (*FlatCleanupConfig) HCL2Spec() map[string]hcldec.Spec {
 	s := map[string]hcldec.Spec{
+		"recovered_create_upid":      &hcldec.AttrSpec{Name: "recovered_create_upid", Type: cty.String, Required: false},
+		"recovery_evidence_sha256":   &hcldec.AttrSpec{Name: "recovery_evidence_sha256", Type: cty.String, Required: false},
 		"packer_build_name":          &hcldec.AttrSpec{Name: "packer_build_name", Type: cty.String, Required: false},
 		"packer_builder_type":        &hcldec.AttrSpec{Name: "packer_builder_type", Type: cty.String, Required: false},
 		"packer_core_version":        &hcldec.AttrSpec{Name: "packer_core_version", Type: cty.String, Required: false},

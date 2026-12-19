@@ -92,6 +92,7 @@ type FlatConfig struct {
 	DisablePowerRetries             *bool                 `mapstructure:"disable_power_retries" cty:"disable_power_retries" hcl:"disable_power_retries"`
 	TaskLog                         *string               `mapstructure:"task_log" cty:"task_log" hcl:"task_log"`
 	BeforeStartCommand              []string              `mapstructure:"before_start_command" cty:"before_start_command" hcl:"before_start_command"`
+	BeforeFinalizeCommand           []string              `mapstructure:"before_finalize_command" cty:"before_finalize_command" hcl:"before_finalize_command"`
 	ISOSwapCommand                  []string              `mapstructure:"iso_swap_command" cty:"iso_swap_command" hcl:"iso_swap_command"`
 	ISOSwapAuditCommand             []string              `mapstructure:"iso_swap_audit_command" cty:"iso_swap_audit_command" hcl:"iso_swap_audit_command"`
 	ISOSwapGeneration               *string               `mapstructure:"iso_swap_generation" cty:"iso_swap_generation" hcl:"iso_swap_generation"`
@@ -232,6 +233,7 @@ func (*FlatConfig) HCL2Spec() map[string]hcldec.Spec {
 		"disable_power_retries":               &hcldec.AttrSpec{Name: "disable_power_retries", Type: cty.Bool, Required: false},
 		"task_log":                            &hcldec.AttrSpec{Name: "task_log", Type: cty.String, Required: false},
 		"before_start_command":                &hcldec.AttrSpec{Name: "before_start_command", Type: cty.List(cty.String), Required: false},
+		"before_finalize_command":             &hcldec.AttrSpec{Name: "before_finalize_command", Type: cty.List(cty.String), Required: false},
 		"iso_swap_command":                    &hcldec.AttrSpec{Name: "iso_swap_command", Type: cty.List(cty.String), Required: false},
 		"iso_swap_audit_command":              &hcldec.AttrSpec{Name: "iso_swap_audit_command", Type: cty.List(cty.String), Required: false},
 		"iso_swap_generation":                 &hcldec.AttrSpec{Name: "iso_swap_generation", Type: cty.String, Required: false},

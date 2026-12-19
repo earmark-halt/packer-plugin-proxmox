@@ -187,18 +187,20 @@ func (v *verifiedVM) auditVisibility(ctx context.Context, ids []string) error {
 
 // The existing external provisioning mode allows a bounded number of updates.
 // Here every update must instead match an exact recorded task, newest first.
-func (v *verifiedVM) checkSwapTasks(ctx context.Context, tasks []historyTask) error {
+func (v *verifiedVM) checkVerifiedTasks(ctx context.Context, tasks []historyTask) error {
 	path := fmt.Sprintf("/nodes/%s/tasks?vmid=%d&source=active&limit=100", url.PathEscape(v.c.Node), v.c.VMID)
 	var active []historyTask
 	if err := v.api.ReadData(ctx, path, &active); err != nil {
 		return err
 	}
 	if active == nil || len(active) != 0 {
-		return errors.New("active VM task during ISO replacement")
+		return errors.New("active VM task during verification")
 	}
 	ids := []string{v.createID}
-	if v.swap != nil {
+	if v.startID != "" {
 		ids = append(ids, v.startID)
+	}
+	if v.swap != nil {
 		ids = append(ids, v.swap.updates...)
 	}
 	if v.finalID != "" {
@@ -206,6 +208,9 @@ func (v *verifiedVM) checkSwapTasks(ctx context.Context, tasks []historyTask) er
 	}
 	if err := v.checkRecordedTasks(ctx, tasks, ids); err != nil {
 		return err
+	}
+	if v.c.ISOSwapCommand == nil {
+		return nil
 	}
 	return v.auditVisibility(ctx, ids)
 }

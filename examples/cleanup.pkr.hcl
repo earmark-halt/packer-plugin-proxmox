@@ -4,7 +4,7 @@ packer {
   required_plugins {
     proxmox = {
       source  = "github.com/earmark-halt/proxmox"
-      version = "= 0.2.3"
+      version = "= 0.2.4"
     }
   }
 }

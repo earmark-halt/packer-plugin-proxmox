@@ -3,6 +3,7 @@
 package proxmox
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -41,6 +42,9 @@ func (v *verifiedVM) create(ctx context.Context, model proxmox.ConfigQemu) error
 		return errors.New("expected one new VM with an explicit ID")
 	}
 	v.createAttempted = true
+	if v.c.BeforeFinalizeCommand != nil {
+		v.log.mirror = new(bytes.Buffer)
+	}
 	if v.c.ISOSwapCommand != nil {
 		if err := v.auditVisibility(ctx, nil); err != nil {
 			return err
@@ -105,8 +109,8 @@ func (v *verifiedVM) checkHistory(ctx context.Context, started bool) error {
 	if err := v.api.ReadData(ctx, endpoint, &tasks); err != nil {
 		return err
 	}
-	if v.c.ISOSwapCommand != nil {
-		return v.checkSwapTasks(ctx, tasks)
+	if v.c.ISOSwapCommand != nil || (started && v.c.BeforeFinalizeCommand != nil) {
+		return v.checkVerifiedTasks(ctx, tasks)
 	}
 	// Require the exact final task at the head and allow at most one
 	// intervening update per declared replacement, by this same principal.
@@ -170,7 +174,8 @@ func (v *verifiedVM) snapshot(ctx context.Context, started bool) (map[string]any
 	if !off {
 		return nil, errors.New("VM must be stopped")
 	}
-	if v.c.ISOSwapCommand == nil {
+	strict := v.c.ISOSwapCommand != nil || (started && v.c.BeforeFinalizeCommand != nil)
+	if !strict {
 		if err := v.checkHistory(ctx, started); err != nil {
 			return nil, err
 		}
@@ -196,7 +201,7 @@ func (v *verifiedVM) snapshot(ctx context.Context, started bool) (map[string]any
 	if current["name"] != v.c.VMName || strings.TrimSuffix(description, "\n") != v.marker() || current["lock"] != nil || !digestRE.MatchString(digest) || !reflect.DeepEqual(current, future) {
 		return nil, errors.New("unexpected VM owner, lock, digest or configuration")
 	}
-	if v.c.ISOSwapCommand != nil {
+	if strict {
 		if _, err := v.pendingBoot(current, future, pending, false); err != nil {
 			return nil, err
 		}
@@ -345,6 +350,11 @@ func (v *verifiedVM) finish(ctx context.Context) error {
 	expected["digest"] = before["digest"]
 	if !reflect.DeepEqual(expected, before) {
 		return errors.New("unexpected changes during installation")
+	}
+	if v.c.BeforeFinalizeCommand != nil {
+		if err := v.authorizeFinish(ctx, before); err != nil {
+			return err
+		}
 	}
 	changes := map[string]any{"digest": before["digest"], "delete": strings.Join(remove, ","), "boot": v.c.FinalBoot}
 	v.finalID, err = v.log.submit(ctx, v.c, v.api, "qmconfig", v.base()+"/config", changes)

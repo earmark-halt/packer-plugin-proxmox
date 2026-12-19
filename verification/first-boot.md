@@ -33,6 +33,8 @@ The builder reads the state again and requires an unchanged configuration and hi
 
 **Concurrency limit.** The [PVE start endpoint](https://github.com/proxmox/qemu-server/blob/2f13e34784c5e0fee0df5d7e9669e732f57ef359/src/PVE/API2/Qemu.pm#L3718-L3920) has no compare-and-start operation accepting a configuration digest. Configuration can change after the last read. A digest also does not cover volume bytes. Enforce a single writer and immutable inputs outside the plugin. Do not depend on this feature against another administrator or the host.
 
+For a fresh authorization after shutdown and before final drive removal, see the optional [finalization gate](refusals.md).
+
 ## Installation and media
 
 For one plugin-owned replacement, follow the [managed swap protocol](iso-swap.md). It requires a trusted readiness command. A separate observer can supply complete history without granting node audit access to the writer.

@@ -1,5 +1,7 @@
 # Explicit cleanup of one verified builder VM
 
+Version 0.2.4 also supports [explicit finalization refusal and independently reconciled creation](refusals.md). Their evidence requirements are separate from the two original outcomes below.
+
 Available since v0.2.3. The ISO builder still preserves the VM on failure.
 Verified artifacts now reject the generic ID-only Destroy operation, including
 requests from post-processors. Standard ISO and Clone behavior is unchanged.

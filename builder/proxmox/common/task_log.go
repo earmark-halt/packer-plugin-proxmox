@@ -3,11 +3,13 @@
 package proxmox
 
 import (
+	"bytes"
 	"context"
 	"crypto/rand"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -36,10 +38,11 @@ type taskEvent struct {
 // taskLog is private evidence. UPIDs include the submitting principal. Never
 // include request forms, credentials, API error text or verifier output.
 type taskLog struct {
-	mu    sync.Mutex
-	file  *os.File
-	err   error
-	build string
+	mu     sync.Mutex
+	file   *os.File
+	err    error
+	build  string
+	mirror *bytes.Buffer
 }
 
 func newTaskLog(path string) (*taskLog, error) {
@@ -57,7 +60,11 @@ func (l *taskLog) record(node string, vmid int, op, stage, phase, id string) err
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	if l.err == nil {
-		l.err = json.NewEncoder(l.file).Encode(taskEvent{Time: time.Now().UTC(), Build: l.build, Node: node, VMID: vmid, Operation: op, Stage: stage, Phase: phase, UPID: id})
+		var dst io.Writer = l.file
+		if l.mirror != nil {
+			dst = io.MultiWriter(l.file, l.mirror)
+		}
+		l.err = json.NewEncoder(dst).Encode(taskEvent{Time: time.Now().UTC(), Build: l.build, Node: node, VMID: vmid, Operation: op, Stage: stage, Phase: phase, UPID: id})
 	}
 	if l.err == nil {
 		l.err = l.file.Sync()
