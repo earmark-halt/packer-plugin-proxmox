@@ -93,9 +93,9 @@ func (c *CleanupConfig) policy() (*Config, error) {
 		if c.RecoveredCreate == "" || !cleanupHash.MatchString(c.EvidenceHash) || c.EvidenceHash == c.Hash {
 			return nil, errors.New("recovered_create requires an independently pinned creation ID and evidence hash")
 		}
-	case "installer_stopped":
+	case "installer_stopped", "interrupted_before_swap":
 		if c.RecoveredCreate != "" || !cleanupHash.MatchString(c.EvidenceHash) || c.EvidenceHash == c.Hash {
-			return nil, errors.New("installer_stopped requires pinned stop evidence and original task IDs")
+			return nil, errors.New("interrupted cleanup requires pinned evidence and original task IDs")
 		}
 	case "success", "failed_before_start", "finalization_denied":
 		if c.RecoveredCreate != "" || c.EvidenceHash != "" {
@@ -135,6 +135,16 @@ func (c *CleanupConfig) plan(policy *Config) (*cleanupPlan, error) {
 		phases = []string{"submitting", "unknown"}
 		if !policy.taskMatches(c.RecoveredCreate, "qmcreate") {
 			return nil, errors.New("unexpected recovered creation identity")
+		}
+	}
+	// No terminal receipt can be issued by a client that was killed.
+	// Only the independent observer can establish this outcome.
+	if c.Outcome == "interrupted_before_swap" {
+		stages = []string{"", ""}
+		for _, suffix := range []string{denialSuffix, stopSuffix} {
+			if _, err := os.Lstat(c.Journal + suffix); !os.IsNotExist(err) {
+				return nil, errors.New("cannot exclude a conflicting build outcome")
+			}
 		}
 	}
 	if c.Outcome == "finalization_denied" || c.Outcome == "installer_stopped" {
@@ -340,6 +350,15 @@ func (c *CleanupConfig) destroy(ctx context.Context, v *verifiedVM, p *cleanupPl
 			return err
 		}
 	}
+	if c.Outcome == "interrupted_before_swap" {
+		hash, err := configHash(before)
+		if err != nil {
+			return err
+		}
+		if err := c.decision(ctx, p, "confirm_interruption", hash); err != nil {
+			return err
+		}
+	}
 	receipt, err := p.reserve()
 	if err != nil {
 		return err
@@ -395,7 +414,11 @@ func (c *CleanupConfig) decision(ctx context.Context, p *cleanupPlan, phase, id 
 		reply = "recovered " + challenge + " " + c.EvidenceHash + " " + p.ids[0] + "\n"
 	} else if phase == "confirm_stop" {
 		reply = "stopped " + challenge + " " + c.EvidenceHash + " " + strings.Join(p.ids, " ") + "\n"
-	} else if c.Outcome == "recovered_create" || c.Outcome == "installer_stopped" {
+	} else if phase == "confirm_interruption" {
+		// Withhold the evidence pin, approved configuration hash and both UPIDs.
+		delete(request, "create_upid")
+		reply = "interrupted " + challenge + " " + c.EvidenceHash + " " + id + " " + strings.Join(p.ids, " ") + "\n"
+	} else if c.EvidenceHash != "" {
 		request["recovery_evidence_sha256"] = c.EvidenceHash
 	}
 	if phase == "absent" {
@@ -461,7 +484,7 @@ func (c *CleanupConfig) inspect(ctx context.Context, v *verifiedVM, p *cleanupPl
 	if err := v.api.ReadData(ctx, path+"all", &tasks); err != nil {
 		return nil, err
 	}
-	if (c.Outcome == "recovered_create" || c.Outcome == "finalization_denied" || p.stop != nil) && len(tasks) != len(p.ids) {
+	if (c.EvidenceHash != "" || c.Outcome == "finalization_denied") && len(tasks) != len(p.ids) {
 		return nil, errors.New("ambiguous task history for interrupted build")
 	}
 	if err := v.checkRecordedTasks(ctx, tasks, p.ids); err != nil {

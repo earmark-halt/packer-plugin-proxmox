@@ -1,6 +1,6 @@
 # Packer plugin for Proxmox VE · community fork
 
-Version 0.2.5 adds [separate cleanup after a confirmed installer stop](verification/installer-stop.md). It retains [a finalization gate and independent recovery checks](verification/refusals.md). It supports [explicit verified cleanup](verification/cleanup.md) for a stopped builder VM. It retains [one managed live ISO replacement](verification/iso-swap.md) with an optional independent task observer. It combines the ISO and Clone builders of [v0.1.0](https://github.com/earmark-halt/packer-plugin-proxmox/releases/tag/v0.1.0) with support for prepared EFI variable stores, private task logs and an optional [first-boot check](verification/first-boot.md). Templates can keep their existing builder names and settings. The fork has its own release numbering and plugin source.
+Version 0.2.6 adds [cleanup after a verified client interruption](verification/interrupted.md). It supports [separate cleanup after a confirmed installer stop](verification/installer-stop.md). It retains [a finalization gate and independent recovery checks](verification/refusals.md). It supports [explicit verified cleanup](verification/cleanup.md) for a stopped builder VM. It retains [one managed live ISO replacement](verification/iso-swap.md) with an optional independent task observer. It combines the ISO and Clone builders of [v0.1.0](https://github.com/earmark-halt/packer-plugin-proxmox/releases/tag/v0.1.0) with support for prepared EFI variable stores, private task logs and an optional [first-boot check](verification/first-boot.md). Templates can keep their existing builder names and settings. The fork has its own release numbering and plugin source.
 
 ## Install with Packer
 
@@ -11,7 +11,7 @@ packer {
   required_plugins {
     proxmox = {
       source  = "github.com/earmark-halt/proxmox"
-      version = "= 0.2.5"
+      version = "= 0.2.6"
     }
   }
 }
@@ -112,26 +112,26 @@ go test -race ./...
 
 ## Verify or rebuild the distribution
 
-**Signing key for v0.2.5.** The signed tag and detached SHA-256 checksum list for this release use the OpenPGP primary key `CA6FEE279E29BC4B255BB5015D7F6BDA4B1585E5` with SHA-512 signatures. Versions 0.2.1 through 0.2.4 used the same key. Version 0.2.0 used `DEFE302C69677F75B37FB86FA04061B8280B342F`.
+**Signing key for v0.2.6.** The signed tag and detached SHA-256 checksum list for this release use the OpenPGP primary key `CA6FEE279E29BC4B255BB5015D7F6BDA4B1585E5` with SHA-512 signatures. Versions 0.2.1 through 0.2.5 used the same key. Version 0.2.0 used `DEFE302C69677F75B37FB86FA04061B8280B342F`.
 
-Verify the tag and checksum signature against the v0.2.5 primary key. Verify the fingerprint independently before trusting the key. Download the ZIP for your platform and the two checksum files from the distribution. For example, with the public key in your keyring and the Linux amd64 archive in the current directory, run the commands below and check for a matching signature and an OK checksum.
+Verify the tag and checksum signature against the v0.2.6 primary key. Verify the fingerprint independently before trusting the key. Download the ZIP for your platform and the two checksum files from the distribution. For example, with the public key in your keyring and the Linux amd64 archive in the current directory, run the commands below and check for a matching signature and an OK checksum.
 
 ```sh
-gpg --verify packer-plugin-proxmox_v0.2.5_SHA256SUMS.sig packer-plugin-proxmox_v0.2.5_SHA256SUMS
-grep 'linux_amd64.zip$' packer-plugin-proxmox_v0.2.5_SHA256SUMS | sha256sum -c -
+gpg --verify packer-plugin-proxmox_v0.2.6_SHA256SUMS.sig packer-plugin-proxmox_v0.2.6_SHA256SUMS
+grep 'linux_amd64.zip$' packer-plugin-proxmox_v0.2.6_SHA256SUMS | sha256sum -c -
 ```
 
 To build the four binaries from the tagged source with Go 1.25.11, run the following commands from the repository root. Compare the binary for your platform with the extracted release binary.
 
 ```sh
-git verify-tag v0.2.5
-git checkout --detach v0.2.5
+git verify-tag v0.2.6
+git checkout --detach v0.2.6
 bash scripts/build-fork.sh dist
 python3 scripts/package-fork.py dist local-assets
 ```
 
 The packaging script needs Python 3.10 or newer and a new destination directory. It reads the modules linked into each binary, follows Go module replacements and compares their checksums with `go.sum`. Each `.cdx.json` file is a CycloneDX 1.6 inventory of the embedded modules and standard library for one target. The build record binds the source revision to the four extracted binary hashes. Compare those hashes when rebuilding. ZIP compression can depend on the local zlib version.
 
-The signed SHA-256 list covers the archives, inventories and build record. Verify its detached signature before checking the files. With the full distribution in one directory, use `sha256sum -c packer-plugin-proxmox_v0.2.5_SHA256SUMS` on Linux or `shasum -a 256 -c packer-plugin-proxmox_v0.2.5_SHA256SUMS` on macOS. A local build emits an unsigned list.
+The signed SHA-256 list covers the archives, inventories and build record. Verify its detached signature before checking the files. With the full distribution in one directory, use `sha256sum -c packer-plugin-proxmox_v0.2.6_SHA256SUMS` on Linux or `shasum -a 256 -c packer-plugin-proxmox_v0.2.6_SHA256SUMS` on macOS. A local build emits an unsigned list.
 
 See the [ISO](.web-docs/components/builder/iso/README.md) and [Clone](.web-docs/components/builder/clone/README.md) builder references, [upstream contributing guide](.github/CONTRIBUTING.md) and [MPL 2.0 license](LICENSE).

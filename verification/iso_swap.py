@@ -51,6 +51,8 @@ def signal(case, folder):
     if (any(r.get(k) != v for k, v in expected.items()) or not r["build_id"]
             or r["uptime"] < 0 or "PROXMOX_TOKEN" in os.environ):
         sys.exit(2)
+    if case == "wait":
+        (folder / "request").write_text(json.dumps(r))
     (folder / "signal").touch(exist_ok=False)
     print("private-diagnostic", file=sys.stderr)
     if case == "wait":

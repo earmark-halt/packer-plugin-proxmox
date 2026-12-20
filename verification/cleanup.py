@@ -145,7 +145,7 @@ def read_receipt(s):
     return [json.loads(line) for line in paths[0].read_text().splitlines()]
 
 
-def execute(s, source, mode="abort"):
+def execute(s, source, mode="abort", interrupt=None):
     env = {k: os.environ[k] for k in ("PATH", "HOME", "PACKER_CONFIG_DIR", "PACKER_CACHE_DIR",
                                       "PACKER_PLUGIN_PATH", "TMPDIR") if k in os.environ}
     if not s.cleanup and os.environ.get("PREVIOUS_PLUGIN_PATH"):
@@ -155,6 +155,8 @@ def execute(s, source, mode="abort"):
     with subprocess.Popen(args, cwd=s.folder, env=env, stdout=subprocess.PIPE,
                           stderr=subprocess.STDOUT, text=True, start_new_session=True) as run:
         try:
+            if interrupt is not None:
+                interrupt(run)
             if s.cleanup and s.mode == "interrupted" and not s.accepted.is_set():
                 if not s.accepted.wait(10):
                     raise RuntimeError("missing accepted task")

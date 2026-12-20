@@ -1,5 +1,7 @@
 # Explicit cleanup of one verified builder VM
 
+Version 0.2.6 supports [independently confirmed interruption before readiness](interrupted.md).
+
 Version 0.2.5 also supports [a confirmed installer stop during managed ISO replacement](installer-stop.md).
 
 Version 0.2.4 also supports [explicit finalization refusal and independently reconciled creation](refusals.md). Their evidence requirements are separate from the two original outcomes below.
